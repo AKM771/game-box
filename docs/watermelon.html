@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>合成大西瓜 — 小游戏合集</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f5f6;color:#1b1b1e;font:16px/1.6 -apple-system,"Segoe UI",system-ui,"Microsoft YaHei",sans-serif;text-align:center}
+.top{padding:14px}
+.top a{color:#2f5596;text-decoration:none;font-size:14px}
+h1{font-size:20px;margin:10px 0 6px}
+.info{color:#55555c;font-size:14px;margin:6px 0 14px}
+canvas{background:#fff;border:1px solid #d9d9dd;border-radius:10px;max-width:94vw;touch-action:none}
+.msg{min-height:24px;color:#2f5596;font-weight:600;margin:12px 0 4px}
+.tip{color:#6b6b70;font-size:13px;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="top"><a href="index.html">← 小游戏合集</a></div>
+<h1>合成大西瓜</h1>
+<p class="info">分数 <b id="score">0</b> · 最高 <b id="best">0</b> · 最大 <b id="big">-</b></p>
+<canvas id="cv" width="420" height="560"></canvas>
+<p class="msg" id="msg">移动手指/鼠标瞄准，点一下放下水果</p>
+<p class="tip">同种水果碰一起就合成大一号 · 七个出线就结束 · 连锁有加分 · 凑出大西瓜！</p>
+<script>
+(function(){
+"use strict";
+var W=420,H=560,WALL=14,TOP=110;
+var cv=document.getElementById("cv"),ctx=cv.getContext("2d");
+var scoreEl=document.getElementById("score"),bestEl=document.getElementById("best"),
+    bigEl=document.getElementById("big"),msgEl=document.getElementById("msg");
+// 11 级：半径 + 颜色 + emoji
+var FR=[{r:14,e:"🍒",s:2},{r:20,e:"🍇",s:5},{r:26,e:"🍊",s:8},
+        {r:34,e:"🍋",s:12},{r:42,e:"🍎",s:18},{r:50,e:"🍐",s:25},
+        {r:60,e:"🍑",s:35},{r:70,e:"🍍",s:50},{r:82,e:"🥥",s:70},
+        {r:95,e:"🍈",s:100},{r:110,e:"🍉",s:150}];
+var score,best,balls,dropping,aim,cool,over,raf,link;
+
+function bestKey(){return "wm_best";}
+function loadBest(){try{best=parseInt(localStorage.getItem(bestKey())||"0",10)||0;}catch(e){best=0;}bestEl.textContent=best;}
+function saveBest(){if(score>best){best=score;bestEl.textContent=best;try{localStorage.setItem(bestKey(),String(best));}catch(e){}}}
+function nextType(){return Math.floor(Math.random()*6);}   // 下落只出前 6 级
+function reset(){
+  score=0;scoreEl.textContent="0";bigEl.textContent="-";
+  balls=[];dropping=[];over=false;cool=0;aim=W/2;link=nextType();
+  msgEl.textContent="移动手指/鼠标瞄准，点一下放下水果";
+  loadBest();draw();
+}
+function spawn(type,x,y){
+  return {t:type,x:x,y:y,vx:0,vy:0,r:FR[type].r,dead:false,spawnT:1};
+}
+function drop(){
+  if(over||cool>0)return;
+  var b=spawn(link,Math.max(WALL+FR[link].r,Math.min(W-WALL-FR[link].r,aim)),TOP-20);
+  b.vy=1;
+  dropping.push(b);
+  link=nextType();
+  cool=26;
+}
+function merge(){
+  for(var i=0;i<balls.length;i++)for(var j=i+1;j<balls.length;j++){
+    var a=balls[i],b=balls[j];
+    if(a.dead||b.dead||a.t!==b.t)continue;
+    if(a.t>=FR.length-1)continue;
+    if(Math.hypot(a.x-b.x,a.y-b.y)<(a.r+b.r)*0.85){
+      var nt=a.t+1;
+      a.dead=b.dead=true;
+      var nx=(a.x+b.x)/2,ny=(a.y+b.y)/2;
+      var nb=spawn(nt,nx,ny);
+      nb.vy=-2;
+      balls.push(nb);
+      score+=FR[nt].s;
+      scoreEl.textContent=score;saveBest();
+      bigEl.textContent=FR[biggest()].e;
+      msgEl.textContent="合成 "+FR[nt].e+" +"+FR[nt].s;
+      if(nt===FR.length-1)setTimeout(function(){if(!over){msgEl.textContent="大西瓜！"+score+" 分 · 继续冲";}},10);
+      return true;   // 每帧只合一个，避免数组震荡
+    }
+  }
+  return false;
+}
+function biggest(){
+  var m=0;for(var i=0;i<balls.length;i++)if(balls[i].t>m)m=balls[i].t;
+  return m;
+}
+function step(){
+  if(over)return;
+  if(cool>0)cool--;
+  // 下落中的并入
+  for(var i=dropping.length-1;i>=0;i--){
+    var d=dropping[i];
+    d.vy+=0.5;d.y+=d.vy;
+    var landY=H-24-d.r;
+    // 撞已有
+    for(var k=0;k<balls.length;k++){
+      var b=balls[k];
+      if(Math.hypot(d.x-b.x,d.y-b.y)<(d.r+b.r)*0.9){landY=Math.min(landY,b.y-d.r-Math.sqrt(Math.max(0,(d.r+b.r)*(d.r+b.r)-(b.x-d.x)*(b.x-d.x))));}
+    }
+    if(d.y>=landY){
+      d.y=landY;d.vy=0;
+      balls.push(d);
+      dropping.splice(i,1);
+    }
+  }
+  // 简化物理：重力 + 互相推开 + 墙
+  for(i=0;i<balls.length;i++){
+    var a=balls[i];
+    a.vy+=0.45;
+    a.x+=a.vx*0.7;a.y+=a.vy*0.7;
+    a.vx*=0.96;a.vy*=0.96;
+    if(a.x<WALL+a.r){a.x=WALL+a.r;a.vx=Math.abs(a.vx)*0.4;}
+    if(a.x>W-WALL-a.r){a.x=W-WALL-a.r;a.vx=-Math.abs(a.vx)*0.4;}
+    if(a.y>H-24-a.r){a.y=H-24-a.r;a.vy=-Math.abs(a.vy)*0.3;if(Math.abs(a.vy)<1)a.vy=0;}
+    if(a.y<a.r+TOP-40&&a.vy<0&&a.spawnT>0)a.vy=0;
+    if(a.spawnT>0)a.spawnT--;
+  }
+  // 碰撞互推
+  for(i=0;i<balls.length;i++)for(var j=i+1;j<balls.length;j++){
+    var p=balls[i],q=balls[j];
+    var dx=q.x-p.x,dy=q.y-p.y,d2=dx*dx+dy*dy,rr=p.r+q.r;
+    if(d2>0&&d2<rr*rr){
+      var dd=Math.sqrt(d2),ov=(rr-dd)/dd*0.5;
+      var ox=dx*ov,oy=dy*ov;
+      p.x-=ox;p.y-=oy;q.x+=ox;q.y+=oy;
+      var tvx=q.vx-p.vx,tvy=q.vy-p.vy;
+      var dot=tvx*dx/rr+tvy*dy/rr;
+      if(dot<0){p.vx+=dot*dx/rr;p.vy+=dot*dy/rr;q.vx-=dot*dx/rr;q.vy-=dot*dy/rr;}
+    }
+  }
+  // 清死
+  for(i=balls.length-1;i>=0;i--)if(balls[i].dead)balls.splice(i,1);
+  while(merge()){}
+  // 出线判定
+  for(i=0;i<balls.length;i++){
+    if(balls[i].spawnT<=0&&balls[i].y-balls[i].r<TOP-30){
+      over=true;saveBest();
+      msgEl.textContent="堆出线了…"+score+" 分 · 点画布重开";
+      return;
+    }
+  }
+}
+function drawBall(b,ghost){
+  var f=FR[b.t];
+  ctx.globalAlpha=ghost?0.5:1;
+  ctx.fillStyle=["#C62828","#7B1FA2","#FB8C00","#FDD835","#E53935","#C0CA33"][b.t%6];
+  ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle="rgba(0,0,0,.25)";ctx.lineWidth=2;ctx.stroke();
+  ctx.font=Math.round(b.r*1.15)+"px serif";ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillStyle="#fff";ctx.fillText(f.e,b.x,b.y+1);
+  ctx.globalAlpha=1;
+}
+function draw(){
+  ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H);
+  // 墙 + 线
+  ctx.fillStyle="#c9c9ce";
+  ctx.fillRect(0,0,WALL,H-24);ctx.fillRect(W-WALL,0,WALL,H-24);
+  ctx.fillRect(0,H-24,W,24);
+  ctx.strokeStyle="#E53935";ctx.lineWidth=2;ctx.setLineDash([8,8]);
+  ctx.beginPath();ctx.moveTo(WALL,TOP);ctx.lineTo(W-WALL,TOP);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle="#E53935";ctx.font="12px sans-serif";ctx.textAlign="left";
+  ctx.fillText("出线",WALL+6,TOP-6);
+  // 当前
+  for(var i=0;i<dropping.length;i++)drawBall(dropping[i]);
+  for(i=0;i<balls.length;i++)drawBall(balls[i]);
+  // 预览
+  if(!over){
+    var px=Math.max(WALL+FR[link].r,Math.min(W-WALL-FR[link].r,aim));
+    drawBall({t:link,x:px,y:42,r:FR[link].r},true);
+    ctx.strokeStyle="#2f5596";ctx.lineWidth=1;ctx.setLineDash([4,6]);
+    ctx.beginPath();ctx.moveTo(px,52);ctx.lineTo(px,TOP);ctx.stroke();ctx.setLineDash([]);
+    if(cool>0){
+      ctx.fillStyle="#2f5596";
+      ctx.fillRect(px-20,60,40*(1-cool/26),4);
+      ctx.strokeStyle="#9a9aa2";ctx.strokeRect(px-20,60,40,4);
+    }
+  }
+  if(over){
+    ctx.fillStyle="rgba(0,0,0,.5)";ctx.fillRect(0,0,W,H);
+    ctx.fillStyle="#fff";ctx.font="bold 24px sans-serif";ctx.textAlign="center";
+    ctx.fillText("点画布重开",W/2,H/2);
+  }
+}
+function loop(){step();draw();raf=requestAnimationFrame(loop);}
+function aimAt(clientX){
+  var rect=cv.getBoundingClientRect();
+  aim=(clientX-rect.left)*(W/rect.width);
+}
+cv.addEventListener("mousemove",function(e){aimAt(e.clientX);});
+cv.addEventListener("mousedown",function(){
+  if(over){reset();return;}
+  drop();
+});
+cv.addEventListener("touchstart",function(e){aimAt(e.touches[0].clientX);e.preventDefault();},{passive:false});
+cv.addEventListener("touchmove",function(e){aimAt(e.touches[0].clientX);e.preventDefault();},{passive:false});
+cv.addEventListener("touchend",function(e){
+  if(over)reset();else drop();
+  e.preventDefault();
+},{passive:false});
+document.addEventListener("keydown",function(e){
+  if(e.key==="ArrowLeft")aim-=14;
+  if(e.key==="ArrowRight")aim+=14;
+  if(e.key===" "){if(over)reset();else drop();e.preventDefault();}
+  if(e.key==="r"||e.key==="R")reset();
+});
+loadBest();reset();loop();
+})();
+</script>
+</body>
+</html>

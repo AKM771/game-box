@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>四子棋 — 小游戏合集</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f5f6;color:#1b1b1e;font:16px/1.6 -apple-system,"Segoe UI",system-ui,"Microsoft YaHei",sans-serif;text-align:center}
+.top{padding:14px}
+.top a{color:#2f5596;text-decoration:none;font-size:14px}
+h1{font-size:20px;margin:10px 0 6px}
+.info{color:#55555c;font-size:14px;margin:6px 0 12px}
+.mv{margin-bottom:12px}
+.mv button{font:inherit;font-size:13px;padding:5px 14px;margin:0 3px;border:1px solid #c9c9ce;background:#fff;border-radius:6px;cursor:pointer}
+.mv button.on{background:#1b1b1e;color:#fff;border-color:#1b1b1e}
+canvas{background:#1E88E8;border:1px solid #d9d9dd;border-radius:10px;max-width:94vw;touch-action:none}
+.msg{min-height:24px;color:#2f5596;font-weight:600;margin:12px 0 4px}
+.tip{color:#6b6b70;font-size:13px;margin-top:6px}
+button.act{font:inherit;padding:7px 20px;border:1px solid #c9c9ce;background:#fff;border-radius:7px;cursor:pointer;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="top"><a href="index.html">← 小游戏合集</a></div>
+<h1>四子棋</h1>
+<p class="info">你执<span style="color:#E53935">红</span>先手 · 连四子赢 · 界面格 <b id="g">6×7</b></p>
+<div class="mv">
+  <button data-m="ai" class="on">对战电脑</button>
+  <button data-m="2p">双人同屏</button>
+</div>
+<canvas id="cv" width="490" height="440"></canvas>
+<p class="msg" id="msg">点一列把棋子放进去</p>
+<button class="act" id="reset">重开</button>
+<p class="tip">横竖斜任意方向连四子即赢 · 点列/触屏点哪列落哪 · 键 ←→ 选列、↓ 或空格落子 · R 重开</p>
+<script>
+(function(){
+"use strict";
+var ROWS=6,COLS=7,CELL=62,PADX=14,PADY=14,W=COLS*CELL+PADX*2,H=ROWS*CELL+PADY*2+4;
+var cv=document.getElementById("cv"),ctx=cv.getContext("2d");
+var msgEl=document.getElementById("msg");
+cv.width=W;cv.height=H;
+var mode="ai",grid,turn,over,aiCol,aiT;
+
+function reset(){
+  grid=[];
+  for(var r=0;r<ROWS;r++)grid.push([0,0,0,0,0,0,0]);
+  turn=1;over=false;aiCol=-1;aiT=null;
+  msgEl.textContent="你先手（红）· 点一列";
+  draw();
+}
+function canDrop(c){return grid[0][c]===0;}
+function dropAt(c){
+  for(var r=ROWS-1;r>=0;r--){
+    if(grid[r][c]===0){grid[r][c]=turn;return r;}
+  }
+  return -1;
+}
+function undoTop(c){
+  for(var r=0;r<ROWS;r++)if(grid[r][c]!==0){grid[r][c]=0;return;}
+}
+function winAt(r,c,p){
+  var D=[[0,1],[1,0],[1,1],[1,-1]];
+  for(var d=0;d<4;d++){
+    var run=1;
+    var dr=D[d][0],dc=D[d][1];
+    var rr=r+dr,cc=c+dc;
+    while(rr>=0&&rr<ROWS&&cc>=0&&cc<COLS&&grid[rr][cc]===p){run++;rr+=dr;cc+=dc;}
+    rr=r-dr;cc=c-dc;
+    while(rr>=0&&rr<ROWS&&cc>=0&&cc<COLS&&grid[rr][cc]===p){run++;rr-=dr;cc-=dc;}
+    if(run>=4)return true;
+  }
+  return false;
+}
+function full(){
+  for(var c=0;c<COLS;c++)if(grid[0][c]===0)return false;
+  return true;
+}
+function afterDrop(r,c){
+  if(winAt(r,c,turn)){
+    over=true;
+    msgEl.textContent=(turn===1?(mode==="2p"?"红棋赢了！":"你赢了！"):"电脑赢了！")+" · 点「重开」";
+    return;
+  }
+  if(full()){over=true;msgEl.textContent="平局 · 点「重开」";return;}
+  turn=turn===1?2:1;
+  if(mode==="ai"&&turn===2){
+    msgEl.textContent="电脑思考中…";
+    if(aiT)clearTimeout(aiT);
+    aiT=setTimeout(aiMove,380);
+  }else{
+    msgEl.textContent=turn===1?"轮到你（红）":"轮到蓝棋";
+  }
+}
+function play(c){
+  if(over||!canDrop(c))return;
+  var r=dropAt(c);
+  if(r<0)return;
+  draw();
+  afterDrop(r,c);
+}
+// AI：取胜>阻挡>四威胁>三威胁>中心
+function aiMove(){
+  if(over)return;
+  var mv=-1,i,r;
+  for(i=0;i<COLS;i++)if(canDrop(i)){var rr=dropAt(i);if(winAt(rr,i,2)){undoTop(i);mv=i;break;}undoTop(i);}
+  if(mv<0)for(i=0;i<COLS;i++)if(canDrop(i)){var r2=dropAt(i);if(winAt(r2,i,1)){undoTop(i);mv=i;break;}undoTop(i);}
+  if(mv<0){
+    var bestV=-1;
+    for(i=0;i<COLS;i++){
+      if(!canDrop(i))continue;
+      var v=(i===3?6:1)+Math.random()*2;
+      // 造双威胁：放完后自己有两处可赢
+      var r3=dropAt(i);
+      var threats=0;
+      for(var k=0;k<COLS;k++){
+        if(!canDrop(k))continue;
+        var r4=dropAt(k);
+        if(winAt(r4,k,2))threats++;
+        undoTop(k);
+      }
+      v+=threats*8;
+      undoTop(i);
+      if(v>bestV){bestV=v;mv=i;}
+    }
+  }
+  if(mv<0){over=true;msgEl.textContent="平局";return;}
+  play(mv);
+}
+function draw(){
+  ctx.fillStyle="#1E88E8";ctx.fillRect(0,0,W,H);
+  for(var r=0;r<ROWS;r++)for(var c=0;c<COLS;c++){
+    var x=PADX+c*CELL+CELL/2,y=PADY+r*CELL+CELL/2;
+    ctx.fillStyle="rgba(0,0,0,.25)";
+    ctx.beginPath();ctx.arc(x+2,y+3,CELL*0.42,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle="#fff";
+    ctx.beginPath();ctx.arc(x,y,CELL*0.4,0,Math.PI*2);ctx.fill();
+    var g=grid[r][c];
+    if(g){
+      var col=g===1?"#E53935":"#FDD835";
+      var grad=ctx.createRadialGradient(x-6,y-6,4,x,y,CELL*0.4);
+      grad.addColorStop(0,g===1?"#ff7a6e":"#ffe680");
+      grad.addColorStop(1,col);
+      ctx.fillStyle=grad;
+      ctx.beginPath();ctx.arc(x,y,CELL*0.38,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle="rgba(0,0,0,.3)";ctx.lineWidth=2;ctx.stroke();
+    }
+  }
+  // 顶部落子指示（跟随鼠标/键盘选列）
+  if(!over){
+    var hc=Math.max(0,Math.min(COLS-1,lastHintCol<0?3:lastHintCol));
+    ctx.fillStyle=turn===1?"#E53935":"#FDD835";
+    ctx.font="20px sans-serif";ctx.textAlign="center";
+    ctx.fillText("▼",PADX+hc*CELL+CELL/2,H-8);
+  }
+}
+var lastHintCol=-1;
+cv.addEventListener("mousemove",function(e){
+  var rect=cv.getBoundingClientRect();
+  var x=(e.clientX-rect.left)*(W/rect.width);
+  lastHintCol=Math.max(0,Math.min(COLS-1,Math.floor((x-PADX)/CELL)));
+  if(!over)draw();
+});
+cv.addEventListener("click",function(e){
+  if(over){reset();return;}
+  var rect=cv.getBoundingClientRect();
+  var x=(e.clientX-rect.left)*(W/rect.width);
+  var c=Math.max(0,Math.min(COLS-1,Math.floor((x-PADX)/CELL)));
+  if(mode==="ai"&&turn===2)return;
+  play(c);
+});
+cv.addEventListener("touchstart",function(e){
+  var rect=cv.getBoundingClientRect();
+  var x=(e.touches[0].clientX-rect.left)*(W/rect.width);
+  var c=Math.max(0,Math.min(COLS-1,Math.floor((x-PADX)/CELL)));
+  if(over){reset();e.preventDefault();return;}
+  if(mode==="ai"&&turn===2){e.preventDefault();return;}
+  play(c);
+  e.preventDefault();
+},{passive:false});
+document.getElementById("reset").addEventListener("click",reset);
+var mvb=document.querySelectorAll(".mv button");
+for(var i=0;i<mvb.length;i++){
+  mvb[i].addEventListener("click",function(){
+    mode=this.getAttribute("data-m");
+    for(var j=0;j<mvb.length;j++)mvb[j].classList.toggle("on",mvb[j]===this);
+    reset();
+  });
+}
+document.addEventListener("keydown",function(e){
+  if(e.key==="ArrowLeft"){lastHintCol=Math.max(0,(lastHintCol<0?3:lastHintCol)-1);if(!over)draw();e.preventDefault();}
+  if(e.key==="ArrowRight"){lastHintCol=Math.min(COLS-1,(lastHintCol<0?3:lastHintCol)+1);if(!over)draw();e.preventDefault();}
+  if(e.key==="ArrowDown"||e.key===" "){
+    if(over)reset();
+    else if(!(mode==="ai"&&turn===2))play(Math.max(0,Math.min(COLS-1,lastHintCol<0?3:lastHintCol)));
+    e.preventDefault();
+  }
+  if(e.key==="r"||e.key==="R")reset();
+});
+reset();
+})();
+</script>
+</body>
+</html>

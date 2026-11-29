@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>乒乓 Pong — 小游戏合集</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f5f6;color:#1b1b1e;font:16px/1.6 -apple-system,"Segoe UI",system-ui,"Microsoft YaHei",sans-serif;text-align:center}
+.top{padding:14px}
+.top a{color:#2f5596;text-decoration:none;font-size:14px}
+h1{font-size:20px;margin:10px 0 6px}
+.info{color:#55555c;font-size:14px;margin:6px 0 14px}
+.lv{margin-bottom:12px}
+.lv button{font:inherit;font-size:13px;padding:5px 14px;margin:0 3px;border:1px solid #c9c9ce;background:#fff;border-radius:6px;cursor:pointer}
+.lv button.on{background:#1b1b1e;color:#fff;border-color:#1b1b1e}
+canvas{background:#1b1b1e;border:1px solid #d9d9dd;border-radius:10px;max-width:94vw;touch-action:none}
+.msg{min-height:24px;color:#2f5596;font-weight:600;margin:12px 0 4px}
+.tip{color:#6b6b70;font-size:13px;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="top"><a href="index.html">← 小游戏合集</a></div>
+<h1>乒乓 Pong</h1>
+<p class="info">先得 <b id="need">5</b> 分赢 · 你 <b id="sl">0</b> : <b id="sr">0</b> 电脑</p>
+<div class="lv">
+  <button data-m="ai" class="on">对战电脑</button>
+  <button data-m="2p">双人同屏</button>
+</div>
+<canvas id="cv" width="560" height="380"></canvas>
+<p class="msg" id="msg">点画布开始</p>
+<p class="tip"><span style="color:#2f5596">你（左）W/S 或 ↑↓</span> · <span style="color:#E53935">双人时右拍 ↑↓</span> · 手机：手指上下拖到哪跟到哪 · 先到 5 分</p>
+<script>
+(function(){
+"use strict";
+var W=560,H=380,PH=16,PW=8,PHH=74;
+var cv=document.getElementById("cv"),ctx=cv.getContext("2d");
+var slEl=document.getElementById("sl"),srEl=document.getElementById("sr"),
+    msgEl=document.getElementById("msg");
+var mode="ai",L,R,ball,sl,sr,run,over,keys={},aiDiff=0.5;
+
+function reset(keepScore){
+  if(!keepScore){sl=0;sr=0;slEl.textContent="0";srEl.textContent="0";}
+  L=H/2;R=H/2;
+  ball={x:W/2,y:H/2,vx:0,vy:0,r:7};
+  over=false;run=false;
+  msgEl.textContent="点画布开始";
+  draw();
+}
+function serve(dir){
+  ball.x=W/2;ball.y=H/2;
+  var a=(Math.random()*0.6-0.3);
+  ball.vx=Math.cos(a)*5.4*dir;
+  ball.vy=Math.sin(a)*5.4;
+}
+function start(){
+  run=true;over=false;
+  serve(Math.random()<0.5?1:-1);
+  msgEl.textContent="";
+}
+function score(who){
+  if(who==="L"){sl++;slEl.textContent=sl;}
+  else{sr++;srEl.textContent=sr;}
+  if(sl>=5||sr>=5){
+    over=true;run=false;
+    var w=sl>sr?(mode==="2p"?"左边赢了":"你赢了"):(mode==="2p"?"右边赢了":"电脑赢了");
+    msgEl.textContent=w+"（"+sl+":"+sr+"）· 点画布重开";
+    return;
+  }
+  msgEl.textContent=(who==="L"?"你得分":"电脑得分")+"（"+sl+":"+sr+"）";
+  serve(who==="L"?1:-1);
+}
+function clampPad(v){return Math.max(PHH/2,Math.min(H-PHH/2,v));}
+function update(){
+  if(!run||over)return;
+  // 键盘
+  if(mode==="2p"){
+    if(keys["w"])L-=6.5;
+    if(keys["s"])L+=6.5;
+    if(keys["arrowup"])R-=6.5;
+    if(keys["arrowdown"])R+=6.5;
+  }else{
+    if(keys["w"]||keys["arrowup"])L-=6.5;
+    if(keys["s"]||keys["arrowdown"])L+=6.5;
+    // AI：适度反应 + 误差
+    var target=ball.y+Math.sin(frame*0.05)*22;
+    if(ball.vx>0&&ball.y>target+10)R+=(4.6+aiDiff);
+    else if(ball.vx<0&&ball.y<target-10)R+=(4.6-aiDiff);
+    else if(Math.abs(ball.y-R)>14)R+=(ball.y>R?4.6:-4.6);
+  }
+  L=clampPad(L);R=clampPad(R);
+  // 球
+  ball.x+=ball.vx;ball.y+=ball.vy;
+  if(ball.y<8){ball.y=8;ball.vy=Math.abs(ball.vy);}
+  if(ball.y>H-8){ball.y=H-8;ball.vy=-Math.abs(ball.vy);}
+  // 碰拍：左拍 x=22 右拍 x=W-30
+  var lx=26,rx=W-26;
+  if(ball.vx<0&&ball.x-ball.r<=lx+PW&&ball.x-ball.r>=lx-6&&Math.abs(ball.y-L)<PHH/2+8){
+    ball.x=lx+PW+ball.r;
+    var hit=(ball.y-L)/(PHH/2);
+    ball.vx=Math.abs(ball.vx)*1.05;
+    ball.vy+=hit*3.2;
+    ball.vx=Math.min(9.5,ball.vx);
+  }
+  if(ball.vx>0&&ball.x+ball.r>=rx-PW&&ball.x+ball.r<=rx+PW+6&&Math.abs(ball.y-R)<PHH/2+8){
+    ball.x=rx-PW-ball.r;
+    var hit2=(ball.y-R)/(PHH/2);
+    ball.vx=-Math.abs(ball.vx)*1.05;
+    ball.vy+=hit2*3.2;
+    ball.vx=Math.max(-9.5,ball.vx);
+  }
+  ball.r=7;
+  ball.vy=Math.max(-7.5,Math.min(7.5,ball.vy));
+  if(ball.x<-20)score("R");
+  else if(ball.x>W+20)score("L");
+}
+var frame=0;
+function draw(){
+  frame++;
+  ctx.fillStyle="#1b1b1e";ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle="rgba(255,255,255,.25)";ctx.lineWidth=3;ctx.setLineDash([12,14]);
+  ctx.beginPath();ctx.moveTo(W/2,0);ctx.lineTo(W/2,H);ctx.stroke();ctx.setLineDash([]);
+  // 分数
+  ctx.fillStyle="rgba(255,255,255,.2)";ctx.font="bold 54px Consolas,monospace";ctx.textAlign="center";
+  ctx.fillText(sl,W/2-70,70);ctx.fillText(sr,W/2+70,70);
+  // 拍
+  ctx.fillStyle="#2f5596";ctx.fillRect(26,L-PHH/2,PW,PHH);
+  ctx.fillStyle=mode==="2p"?"#E53935":"#55555c";ctx.fillRect(W-26-PW,R-PHH/2,PW,PHH);
+  // 球
+  ball.r=7;
+  ctx.fillStyle="#FDD835";
+  ctx.beginPath();ctx.arc(ball.x,ball.y,7,0,Math.PI*2);ctx.fill();
+  if(!run){
+    ctx.fillStyle="rgba(0,0,0,.4)";ctx.fillRect(0,0,W,H);
+    ctx.fillStyle="#fff";ctx.font="bold 22px sans-serif";ctx.textAlign="center";
+    ctx.fillText(over?"点画布重开":"点画布开始",W/2,H/2);
+  }
+}
+function loop(){update();draw();requestAnimationFrame(loop);}
+function padFromY(clientY){
+  var rect=cv.getBoundingClientRect();
+  var y=(clientY-rect.top)*(H/rect.height);
+  return y;
+}
+cv.addEventListener("mousedown",function(){
+  if(over){reset(false);return;}      // 终局重开必须清分，不然从 5:4 接着打
+  if(!run){start();return;}
+});
+cv.addEventListener("touchstart",function(e){
+  if(over)reset(false);
+  else if(!run)start();
+  e.preventDefault();
+},{passive:false});
+cv.addEventListener("touchmove",function(e){
+  var y=padFromY(e.touches[0].clientY);
+  if(mode==="2p"&&e.touches.length>1)R=clampPad(y);
+  else L=clampPad(y);
+  e.preventDefault();
+},{passive:false});
+cv.addEventListener("mousemove",function(e){
+  if(!run)return;
+  // 鼠标拖：左侧区域控制左拍（双人时右半屏控右）
+  var x=(e.clientX-cv.getBoundingClientRect().left)*(W/cv.getBoundingClientRect().width);
+  var y=padFromY(e.clientY);
+  if(mode==="2p"){ if(x<W/2)L=clampPad(y); else R=clampPad(y); }
+  else L=clampPad(y);
+});
+document.addEventListener("keydown",function(e){
+  keys[e.key.toLowerCase()]=true;   // W/w/ArrowUp 统一小写，Shift+W 也能控
+  if(e.key===" "&&run)e.preventDefault();
+  if(e.key==="r"||e.key==="R")reset(false);
+  if(e.key==="ArrowUp"||e.key==="ArrowDown")e.preventDefault();
+});
+document.addEventListener("keyup",function(e){keys[e.key.toLowerCase()]=false;});
+var lvb=document.querySelectorAll(".lv button");
+for(var i=0;i<lvb.length;i++){
+  lvb[i].addEventListener("click",function(){
+    mode=this.getAttribute("data-m");
+    for(var j=0;j<lvb.length;j++)lvb[j].classList.toggle("on",lvb[j]===this);
+    reset(false);
+  });
+}
+reset(false);
+loop();
+})();
+</script>
+</body>
+</html>
