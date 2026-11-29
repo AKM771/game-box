@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>飞机大战 — 小游戏合集</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f5f6;color:#1b1b1e;font:16px/1.6 -apple-system,"Segoe UI",system-ui,"Microsoft YaHei",sans-serif;text-align:center}
+.top{padding:14px}
+.top a{color:#2f5596;text-decoration:none;font-size:14px}
+h1{font-size:20px;margin:10px 0 6px}
+.info{color:#55555c;font-size:14px;margin:6px 0 14px}
+canvas{background:#1b1b1e;border:1px solid #d9d9dd;border-radius:10px;max-width:94vw;touch-action:none}
+.msg{min-height:24px;color:#2f5596;font-weight:600;margin:12px 0 4px}
+.tip{color:#6b6b70;font-size:13px;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="top"><a href="index.html">← 小游戏合集</a></div>
+<h1>飞机大战</h1>
+<p class="info">分数 <b id="score">0</b> · 最高 <b id="best">0</b> · 生命 <b id="hp">3</b> ♥</p>
+<canvas id="cv" width="420" height="600"></canvas>
+<p class="msg" id="msg">鼠标/手指拖着飞机走，自动开火</p>
+<p class="tip">拖动移动 · 空格/点一下也发一颗 · 撞敌机 -1 命 · 吃❤回血 · 敌机压境越打越密</p>
+<script>
+(function(){
+"use strict";
+var W=420,H=600;
+var cv=document.getElementById("cv"),ctx=cv.getContext("2d");
+var scoreEl=document.getElementById("score"),bestEl=document.getElementById("best"),
+    hpEl=document.getElementById("hp"),msgEl=document.getElementById("msg");
+var score,best,hp,px,py,shots,enemies,items,stars,spawnT,fireT,over,run,frame;
+
+function bestKey(){return "shooter_best";}
+function loadBest(){try{best=parseInt(localStorage.getItem("shooter_best")||"0",10)||0;}catch(e){best=0;}bestEl.textContent=best;}
+function saveBest(){if(score>best){best=score;bestEl.textContent=best;try{localStorage.setItem("shooter_best",String(best));}catch(e){}}}
+function reset(){
+  score=0;hp=3;px=W/2;py=H-70;
+  shots=[];enemies=[];items=[];stars=[];
+  spawnT=0;fireT=0;over=false;run=false;frame=0;
+  for(var i=0;i<60;i++)stars.push({x:Math.random()*W,y:Math.random()*H,s:Math.random()*2+0.5});
+  scoreEl.textContent="0";hpEl.textContent="3";
+  loadBest();
+  msgEl.textContent="点画布开始 · 拖动移动";
+  draw();
+}
+function mkEnemy(){
+  var kind=Math.random()<0.18?1:(Math.random()<0.3?2:0);   // 0小 1中 2快
+  var sz=[26,40,20][kind];
+  enemies.push({x:Math.random()*(W-sz),y:-sz-10,w:sz,
+    v:[1.8+score*0.01,1.1+score*0.008,3.2+score*0.012][kind],
+    hp:[1,4,1][kind],kind:kind});
+}
+function hit(ax,ay,bx,by,ar,br){
+  var dx=ax-bx,dy=ay-by,d=ar+br;
+  return dx*dx+dy*dy<d*d;
+}
+function update(){
+  frame++;
+  if(!run||over)return;
+  // 星空
+  for(var i=0;i<stars.length;i++){stars[i].y+=stars[i].s;if(stars[i].y>H){stars[i].y=0;stars[i].x=Math.random()*W;}}
+  // 开火
+  fireT--;
+  if(fireT<=0){shots.push({x:px,y:py-20});fireT=11;}
+  for(i=shots.length-1;i>=0;i--){
+    shots[i].y-=8;
+    if(shots[i].y<-10)shots.splice(i,1);
+  }
+  // 生成
+  spawnT--;
+  if(spawnT<=0){mkEnemy();spawnT=Math.max(14,48-Math.floor(score/60)*3);}
+  // 敌机
+  for(i=enemies.length-1;i>=0;i--){
+    var e=enemies[i];
+    e.y+=e.v;
+    if(e.kind===2)e.x+=Math.sin(e.y/30)*1.6;   // 快机蛇皮走位
+    if(e.y>H+50){enemies.splice(i,1);continue;}
+    // 撞玩家
+    if(hit(e.x+e.w/2,e.y+e.w/2,px,py,e.w/2,16)){
+      enemies.splice(i,1);
+      hp--;hpEl.textContent=hp;
+      if(hp<=0){die();return;}
+      msgEl.textContent="被撞！还剩 "+hp+" 命";
+      continue;
+    }
+  }
+  // 子弹打敌机
+  for(i=shots.length-1;i>=0;i--){
+    var s=shots[i],done=false;
+    for(var j=enemies.length-1;j>=0;j--){
+      var e2=enemies[j];
+      if(hit(s.x,s.y,e2.x+e2.w/2,e2.y+e2.w/2,4,e2.w/2)){
+        shots.splice(i,1);
+        e2.hp--;
+        if(e2.hp<=0){
+          enemies.splice(j,1);
+          var gain=[10,40,25][e2.kind];
+          score+=gain;scoreEl.textContent=score;saveBest();
+          if(Math.random()<0.12)items.push({x:e2.x+e2.w/2,y:e2.y+e2.w/2,v:2.2});
+        }
+        done=true;break;
+      }
+    }
+    if(done)continue;
+  }
+  // 道具
+  for(i=items.length-1;i>=0;i--){
+    items[i].y+=items[i].v;
+    if(hit(items[i].x,items[i].y,px,py,10,16)){
+      items.splice(i,1);
+      if(hp<3){hp++;hpEl.textContent=hp;msgEl.textContent="回血！";}
+      else{score+=50;scoreEl.textContent=score;msgEl.textContent="+50 分";saveBest();}
+      continue;
+    }
+    if(items[i].y>H+20)items.splice(i,1);
+  }
+}
+function die(){
+  over=true;run=false;saveBest();
+  msgEl.textContent="坠机…"+score+" 分 · 点画布重开";
+}
+function drawShip(x,y,enemy){
+  ctx.save();
+  ctx.translate(x,y);
+  if(!enemy){
+    // 玩家机：三角
+    ctx.fillStyle="#1E88E8";
+    ctx.beginPath();ctx.moveTo(0,-22);ctx.lineTo(16,16);ctx.lineTo(0,8);ctx.lineTo(-16,16);ctx.closePath();ctx.fill();
+    ctx.fillStyle="#FDD835";ctx.fillRect(-3,-4,6,12);
+    ctx.fillStyle="#FB8C00";   // 尾焰
+    ctx.beginPath();ctx.moveTo(-5,17);ctx.lineTo(0,26+Math.random()*4);ctx.lineTo(5,17);ctx.closePath();ctx.fill();
+  }else{
+    ctx.fillStyle="#E53935";
+    ctx.beginPath();ctx.moveTo(0,20);ctx.lineTo(16,-14);ctx.lineTo(0,-6);ctx.lineTo(-16,-14);ctx.closePath();ctx.fill();
+    ctx.fillStyle="#1b1b1e";ctx.fillRect(-8,-8,16,6);
+  }
+  ctx.restore();
+}
+function draw(){
+  ctx.fillStyle="#1b1b1e";ctx.fillRect(0,0,W,H);
+  ctx.fillStyle="rgba(255,255,255,.7)";
+  for(var i=0;i<stars.length;i++)ctx.fillRect(stars[i].x,stars[i].y,stars[i].s,stars[i].s);
+  // 子弹
+  ctx.fillStyle="#FDD835";
+  for(i=0;i<shots.length;i++)ctx.fillRect(shots[i].x-2,shots[i].y-6,4,12);
+  // 敌机
+  for(i=0;i<enemies.length;i++){
+    var e=enemies[i];
+    ctx.fillStyle=e.kind===1?"#8E24AA":(e.kind===2?"#FB8C00":"#E53935");
+    ctx.beginPath();ctx.moveTo(e.x+e.w/2,e.y+e.w);ctx.lineTo(e.x+e.w,e.y);
+    ctx.lineTo(e.x+e.w/2,e.y+e.w/4);ctx.lineTo(e.x,e.y);ctx.closePath();ctx.fill();
+    ctx.fillStyle="#1b1b1e";ctx.fillRect(e.x+e.w/2-6,e.y+4,12,5);
+    if(e.kind===1){ctx.fillStyle="rgba(255,255,255,.85)";ctx.fillRect(e.x+4,e.y+e.w-8,e.w-8,4);}
+  }
+  // 爱心
+  ctx.fillStyle="#E53935";
+  for(i=0;i<items.length;i++){
+    var it=items[i];
+    ctx.font="18px sans-serif";ctx.textAlign="center";
+    ctx.fillText("♥",it.x,it.y+6);
+  }
+  drawShip(px,py,false);
+  if(!run){
+    ctx.fillStyle="rgba(0,0,0,.45)";ctx.fillRect(0,0,W,H);
+    ctx.fillStyle="#fff";ctx.textAlign="center";
+    ctx.font="bold 24px sans-serif";
+    ctx.fillText(over?"点画布重开":"点画布开始",W/2,H/2);
+  }
+}
+function loop(){update();draw();requestAnimationFrame(loop);}
+function moveTo(clientX,clientY){
+  var rect=cv.getBoundingClientRect();
+  px=(clientX-rect.left)*(W/rect.width);
+  py=(clientY-rect.top)*(H/rect.height);
+  px=Math.max(20,Math.min(W-20,px));
+  py=Math.max(30,Math.min(H-30,py));
+}
+cv.addEventListener("mousedown",function(){
+  if(over){reset();run=true;msgEl.textContent="拖着飞，自动开火";return;}
+  if(!run){run=true;msgEl.textContent="拖着飞，自动开火";return;}
+  shots.push({x:px,y:py-20});   // 点一下补发
+});
+cv.addEventListener("mousemove",function(e){if(run&&!over)moveTo(e.clientX,e.clientY);});
+cv.addEventListener("touchstart",function(e){
+  if(over){reset();run=true;}
+  else if(!run)run=true;
+  moveTo(e.touches[0].clientX,e.touches[0].clientY);
+  e.preventDefault();
+},{passive:false});
+cv.addEventListener("touchmove",function(e){moveTo(e.touches[0].clientX,e.touches[0].clientY);e.preventDefault();},{passive:false});
+document.addEventListener("keydown",function(e){
+  if(e.key===" "&&run&&!over){shots.push({x:px,y:py-20});e.preventDefault();}
+  if(e.key==="r"||e.key==="R")reset();
+});
+reset();
+loop();
+})();
+</script>
+</body>
+</html>
