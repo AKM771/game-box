@@ -152,7 +152,7 @@ function checkWin(){
   }
   done=true;
   if(timer){clearInterval(timer);timer=null;}
-  msgEl.textContent="解出来了！用时 "+secs+" 秒";
+  if(window.SFX)window.SFX.win();msgEl.textContent="解出来了！用时 "+secs+" 秒";
 }
 function startTimer(){
   if(timer)clearInterval(timer);

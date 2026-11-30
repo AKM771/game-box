@@ -113,7 +113,7 @@ function clickCell(el){
       var t=(Date.now()-startT)/1000+errs;
       lastEl.textContent=fmt(t);
       saveBest(t);
-      msgEl.textContent="全部点完！"+fmt(t)+(errs?("（点错 "+errs+" 次）"):"")+" · 点「重开」再来";
+      if(window.SFX)window.SFX.win();msgEl.textContent="全部点完！"+fmt(t)+(errs?("（点错 "+errs+" 次）"):"")+" · 点「重开」再来";
       return;
     }
     tick();

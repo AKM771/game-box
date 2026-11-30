@@ -133,7 +133,7 @@ function move(dx,dy){
   if(px===N-1&&py===N-1){
     win=true;if(timer)clearInterval(timer);
     saveBest();
-    msgEl.textContent="走出去了！"+steps+" 步 "+secs+" 秒"+(best===steps?"（新纪录）":"");
+    if(window.SFX)window.SFX.win();msgEl.textContent="走出去了！"+steps+" 步 "+secs+" 秒"+(best===steps?"（新纪录）":"");
   }
   draw();
 }

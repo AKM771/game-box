@@ -165,7 +165,7 @@ function onOp(op){
 function onSolved(){
   streak++;streakEl.textContent=streak;
   saveBest();
-  msgEl.textContent="凑成 24！连击 "+streak+" · 下一题…";
+  if(window.SFX)window.SFX.win();msgEl.textContent="凑成 24！连击 "+streak+" · 下一题…";
   setTimeout(function(){stage++;deal();},900);
 }
 function undoStep(){

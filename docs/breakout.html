@@ -101,7 +101,7 @@ function step(){
       allDead=false;
     }
     if(allDead&&bricks.every(function(b){return !b.alive;})){
-      level++;updateHUD();buildBricks();resetBall();
+      level++;updateHUD();buildBricks();resetBall();if(window.SFX)window.SFX.pop();
       return;
     }
   }

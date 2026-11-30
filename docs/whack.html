@@ -28,7 +28,40 @@ button{font:inherit;padding:7px 22px;border:1px solid #c9c9ce;background:#fff;bo
 <div class="top"><a href="index.html">← 小游戏合集</a></div>
 <h1>打地鼠</h1>
 <p class="info">得分 <b id="score">0</b> · 最高 <b id="best">0</b> · 剩余 <b id="time">30</b>s</p>
-<div id="grid">
+<span id="__msel" data-win="WHACK_T" style="display:block;margin:7px 0 9px"><button data-v="30" class="on">30 秒</button><button data-v="45">45 秒</button><button data-v="60">60 秒</button></span>
+<script>
+(function(){
+"use strict";
+var box=document.getElementById("__msel");if(!box)return;
+var W=(box.getAttribute("data-win")||"").split(",");
+var key="md_"+(location.pathname.split("/").pop()||"x")+"_"+W.join("_");
+var loaded=null;
+function apply(v,user){
+  var vals=String(v).split(",");
+  for(var i=0;i<W.length&&i<vals.length;i++){
+    var raw=vals[i],x=parseFloat(raw);
+    window[W[i]]=isNaN(x)?raw:x;
+  }
+  var bs=box.querySelectorAll("button");
+  for(var j=0;j<bs.length;j++)bs[j].classList.toggle("on",bs[j].getAttribute("data-v")===String(v));
+  try{localStorage.setItem(key,String(v));}catch(e){}
+  try{window.dispatchEvent(new Event("modechange"));}catch(e){}
+  if(user&&box.getAttribute("data-reload")&&String(v)!==String(loaded)){
+    loaded=String(v);
+    try{location.reload();}catch(e){}
+  }
+}
+box.addEventListener("click",function(e){
+  var b=e.target;if(!b.getAttribute||!b.getAttribute("data-v"))return;
+  apply(b.getAttribute("data-v"),true);
+});
+var saved=null;try{saved=localStorage.getItem(key);}catch(e){}
+var fb=box.querySelector("button");
+loaded=saved||(fb?fb.getAttribute("data-v"):"");
+apply(loaded,false);
+})();
+</script>
+<p class="tip" style="margin-top:0">时长下局生效</p><div id="grid">
   <div class="hole"><div class="mole"><span class="eye l"></span><span class="eye r"></span><span class="nose"></span></div></div>
   <div class="hole"><div class="mole"><span class="eye l"></span><span class="eye r"></span><span class="nose"></span></div></div>
   <div class="hole"><div class="mole"><span class="eye l"></span><span class="eye r"></span><span class="nose"></span></div></div>
@@ -99,7 +132,7 @@ function whack(e){
 }
 function start(){
   clearTimers();hideAll();
-  score=0;left=30;playing=true;
+  score=0;left=(window.WHACK_T||30);playing=true;
   scoreEl.textContent="0";timeEl.textContent="30";
   msgEl.textContent="";goBtn.textContent="重来";
   loadBest();
@@ -110,7 +143,7 @@ function start(){
   },1000);
 }
 function end(){
-  playing=false;
+  playing=false;if(window.SFX)window.SFX.over();
   clearTimers();hideAll();
   msgEl.textContent="时间到！得分 "+score+(score>=best&&score>0?"（新纪录！）":"")+" · 再来一局";
   saveBest();

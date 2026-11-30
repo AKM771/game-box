@@ -183,7 +183,7 @@ function checkWin(){
     var name="sokoban_best_"+level;
     var old=null;try{old=parseInt(localStorage.getItem(name)||"",10);}catch(e){}
     if(!old||moves<old){try{localStorage.setItem(name,String(moves));}catch(e){}}
-    msgEl.textContent="过关！"+moves+" 步"+(moves===LEVELS[level].par?"（并列最少，漂亮！）":"")+" · 最少 "+LEVELS[level].par+" 步";
+    if(window.SFX)window.SFX.win();msgEl.textContent="过关！"+moves+" 步"+(moves===LEVELS[level].par?"（并列最少，漂亮！）":"")+" · 最少 "+LEVELS[level].par+" 步";
     draw();
     if(level<LEVELS.length-1){
       setTimeout(function(){level++;load(level);},1400);

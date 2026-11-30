@@ -24,7 +24,40 @@ button.act{font:inherit;padding:7px 20px;border:1px solid #c9c9ce;background:#ff
 <div class="top"><a href="index.html">← 小游戏合集</a></div>
 <h1>消消乐</h1>
 <p class="info">分数 <b id="score">0</b> · 最高 <b id="best">0</b> · 步数 <b id="moves">0</b></p>
-<div id="board"></div>
+<span id="__msel" data-win="M3_C" data-reload="1" style="display:block;margin:7px 0 9px"><button data-v="4" class="on">4 色</button><button data-v="6">6 色</button><button data-v="8">8 色</button></span>
+<script>
+(function(){
+"use strict";
+var box=document.getElementById("__msel");if(!box)return;
+var W=(box.getAttribute("data-win")||"").split(",");
+var key="md_"+(location.pathname.split("/").pop()||"x")+"_"+W.join("_");
+var loaded=null;
+function apply(v,user){
+  var vals=String(v).split(",");
+  for(var i=0;i<W.length&&i<vals.length;i++){
+    var raw=vals[i],x=parseFloat(raw);
+    window[W[i]]=isNaN(x)?raw:x;
+  }
+  var bs=box.querySelectorAll("button");
+  for(var j=0;j<bs.length;j++)bs[j].classList.toggle("on",bs[j].getAttribute("data-v")===String(v));
+  try{localStorage.setItem(key,String(v));}catch(e){}
+  try{window.dispatchEvent(new Event("modechange"));}catch(e){}
+  if(user&&box.getAttribute("data-reload")&&String(v)!==String(loaded)){
+    loaded=String(v);
+    try{location.reload();}catch(e){}
+  }
+}
+box.addEventListener("click",function(e){
+  var b=e.target;if(!b.getAttribute||!b.getAttribute("data-v"))return;
+  apply(b.getAttribute("data-v"),true);
+});
+var saved=null;try{saved=localStorage.getItem(key);}catch(e){}
+var fb=box.querySelector("button");
+loaded=saved||(fb?fb.getAttribute("data-v"):"");
+apply(loaded,false);
+})();
+</script>
+<p class="tip" style="margin-top:0">换色数自动重开</p><div id="board"></div>
 <p class="msg" id="msg">点两个相邻的交换，连成 3 个同色就消</p>
 <button class="act" id="reset">重开</button>
 <p class="tip">横着竖着连 3 个以上同色即消除 · 下落补位、连锁加分 · 手机直接点</p>
@@ -33,7 +66,7 @@ button.act{font:inherit;padding:7px 20px;border:1px solid #c9c9ce;background:#ff
 (function(){
 "use strict";
 var N=8,COLORS=6;
-var CV=["#E53935","#FB8C00","#43A047","#1E88E8","#8E24AA","#00897B"];
+var CV=["#E53935","#FB8C00","#43A047","#1E88E8","#8E24AA","#00897B","#1565C0","#C2185B"];
 var boardEl=document.getElementById("board");
 var scoreEl=document.getElementById("score"),bestEl=document.getElementById("best"),
     movesEl=document.getElementById("moves"),msgEl=document.getElementById("msg");
@@ -90,7 +123,7 @@ function refill(){
         w--;
       }
     }
-    for(r=w;r>=0;r--)board[idx(r,c)]=Math.floor(Math.random()*COLORS);
+    for(r=w;r>=0;r--)board[idx(r,c)]=Math.floor(Math.random()*(window.M3_C||6));
   }
 }
 function resolve(step){
@@ -128,10 +161,47 @@ function clickCell(k){
 }
 function newBoard(){
   sel=-1;
-  do{
-    board=[];
-    for(var i=0;i<N*N;i++)board.push(Math.floor(Math.random()*COLORS));
-  }while(hasMatch(board)||!hasMove(board));
+  // ① 逐格生成：放之前禁掉"会凑成横/竖三连"的颜色 → 一遍必出无 match 板
+  board=new Array(N*N).fill(0);
+  var C=(window.M3_C||6);
+  for(var k=0;k<N*N;k++){
+    var r=Math.floor(k/N),c=k%N;
+    var ban={};
+    if(c>=2&&board[k-1]===board[k-2])ban[board[k-1]]=1;
+    if(r>=2&&board[k-N]===board[k-2*N])ban[board[k-N]]=1;
+    var cand=[];
+    for(var v=0;v<C;v++)if(!ban[v])cand.push(v);
+    board[k]=cand[Math.floor(Math.random()*cand.length)];
+  }
+  // ② 死局修复：枚举相邻对，找到"换完自身仍无 match 且存在可行交换"的布局（B 本身合法、B 有活路）
+  if(!hasMove(board)){
+    var a=board.slice();
+    var fixed=false;
+    for(var i=0;i<N*N&&!fixed;i++){
+      for(var d=0;d<2;d++){   // 右邻 + 下邻
+        var j=d===0?i+1:i+N;
+        if(d===0&&i%N===N-1)continue;
+        if(j>=N*N)continue;
+        swap(a,i,j);
+        if(!hasMatch(a)&&hasMove(a)){board=a;fixed=true;break;}
+        swap(a,i,j);
+      }
+    }
+    if(!fixed){               // 极小概率邻域无解 → 重放前 10 格随机（破坏原平衡再走①式规避）
+      for(var q=0;q<200;q++){
+        board[q]=Math.floor(Math.random()*C);
+      }
+      // 局部清 match（保证交付时无 match）
+      var guard=0;
+      while(hasMatch(board)&&guard++<60){
+        var mm=findMatches(board),ks=Object.keys(mm);
+        var kk=parseInt(ks[0],10),rr=Math.floor(kk/N),cc=kk%N,ban2=[];
+        if(cc>=2&&board[kk-1]===board[kk-2])ban2.push(board[kk-1]);
+        if(rr>=2&&board[kk-N]===board[kk-2*N])ban2.push(board[kk-N]);
+        for(var v2=0;v2<C;v2++)if(ban2.indexOf(v2)<0)board[kk]=v2;
+      }
+    }
+  }
   draw();
 }
 function newGame(){

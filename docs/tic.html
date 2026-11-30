@@ -68,6 +68,8 @@ function finish(p){
   var line=winnerOf(p);
   if(line){
     line.forEach(function(i){cells[i].classList.add("win");});
+    if(window.SFX)(p===1?window.SFX.win():window.SFX.bad());
+    if(window.SFX)(p===1?window.SFX.win():window.SFX.bad());
     if(mode==="ai")msgEl.textContent=p===1?"你赢了！":"电脑赢了 · R 再来";
     else msgEl.textContent=p===1?"X 赢了！":"O 赢了！";
   }else{

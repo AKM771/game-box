@@ -79,6 +79,8 @@ function full(){
 function afterDrop(r,c){
   if(winAt(r,c,turn)){
     over=true;
+    if(window.SFX)(turn===1?window.SFX.win():window.SFX.bad());
+    if(window.SFX)(turn===1?window.SFX.win():window.SFX.bad());
     msgEl.textContent=(turn===1?(mode==="2p"?"红棋赢了！":"你赢了！"):"电脑赢了！")+" · 点「重开」";
     return;
   }

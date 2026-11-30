@@ -99,7 +99,7 @@ function nextTurn(np){
   }
   over=true;
   var bl=counts[0],wh=counts[1];
-  msgEl.textContent="终局 黑"+bl+" : 白"+wh+" · "+(bl>wh?"你赢了！":(bl<wh?"电脑赢了":"平局"))+" · R 再来";
+  if(window.SFX)window.SFX.win();msgEl.textContent="终局 黑"+bl+" : 白"+wh+" · "+(bl>wh?"你赢了！":(bl<wh?"电脑赢了":"平局"))+" · R 再来";
 }
 function msg(extra){
   msgEl.textContent=extra||(mode==="ai"?(turn===1?"轮到你（黑）":"电脑思考中…"):("轮到 "+(turn===1?"黑":"白")));

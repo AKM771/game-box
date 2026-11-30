@@ -137,7 +137,7 @@ function aiMove(){
   board[best[0]][best[1]]=2;
   draw();
   if(isWin(best[0],best[1],2)){
-    over=true;msgEl.textContent="AI 赢了 · 按 R 再来";
+    over=true;if(window.SFX)window.SFX.bad();msgEl.textContent="AI 赢了 · 按 R 再来";
     return;
   }
   think=false;
@@ -148,7 +148,7 @@ function play(r,c){
   board[r][c]=1;
   draw();
   if(isWin(r,c,1)){
-    over=true;msgEl.textContent="你赢了！漂亮 · 按 R 再来";
+    over=true;if(window.SFX)window.SFX.win();msgEl.textContent="你赢了！漂亮 · 按 R 再来";
     return;
   }
   var full=true;

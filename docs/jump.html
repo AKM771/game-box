@@ -79,7 +79,7 @@ function update(){
         var cx=anim.lz-next.x-next.w/2;
         if(Math.abs(cx)<10)bonus=2;
         else if(Math.abs(cx)<24)bonus=1;
-        score+=1+bonus;
+        score+=1+bonus;if(window.SFX&&bonus)window.SFX.coin();
         scoreEl.textContent=score;saveBest();
         cur=next;
         next=null;spawnNext();

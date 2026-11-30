@@ -27,7 +27,40 @@ button.act{font:inherit;padding:7px 20px;border:1px solid #c9c9ce;background:#ff
 <div class="top"><a href="index.html">← 小游戏合集</a></div>
 <h1>数织 Nonogram</h1>
 <p class="info">10×10 逻辑涂色 · 已涂 <b id="filled">0</b>/100 · 错涂 <b id="errors">0</b></p>
-<div id="gridwrap"><div id="ng"></div></div>
+<span id="__msel" data-win="NONO_N" data-reload="1" style="display:block;margin:7px 0 9px"><button data-v="8" class="on">8×8</button><button data-v="10">10×10</button><button data-v="12">12×12</button><button data-v="15">15×15</button></span>
+<script>
+(function(){
+"use strict";
+var box=document.getElementById("__msel");if(!box)return;
+var W=(box.getAttribute("data-win")||"").split(",");
+var key="md_"+(location.pathname.split("/").pop()||"x")+"_"+W.join("_");
+var loaded=null;
+function apply(v,user){
+  var vals=String(v).split(",");
+  for(var i=0;i<W.length&&i<vals.length;i++){
+    var raw=vals[i],x=parseFloat(raw);
+    window[W[i]]=isNaN(x)?raw:x;
+  }
+  var bs=box.querySelectorAll("button");
+  for(var j=0;j<bs.length;j++)bs[j].classList.toggle("on",bs[j].getAttribute("data-v")===String(v));
+  try{localStorage.setItem(key,String(v));}catch(e){}
+  try{window.dispatchEvent(new Event("modechange"));}catch(e){}
+  if(user&&box.getAttribute("data-reload")&&String(v)!==String(loaded)){
+    loaded=String(v);
+    try{location.reload();}catch(e){}
+  }
+}
+box.addEventListener("click",function(e){
+  var b=e.target;if(!b.getAttribute||!b.getAttribute("data-v"))return;
+  apply(b.getAttribute("data-v"),true);
+});
+var saved=null;try{saved=localStorage.getItem(key);}catch(e){}
+var fb=box.querySelector("button");
+loaded=saved||(fb?fb.getAttribute("data-v"):"");
+apply(loaded,false);
+})();
+</script>
+<p class="tip" style="margin-top:0">换尺寸自动生成新图</p><div id="gridwrap"><div id="ng"></div></div>
 <p class="msg" id="msg">点一下涂黑，再点取消 · 长按标 ×</p>
 <button class="act" id="reset">新题</button>
 <button class="act" id="hint">提示（高亮下一处该涂）</button>
@@ -36,7 +69,7 @@ button.act{font:inherit;padding:7px 20px;border:1px solid #c9c9ce;background:#ff
 <script>
 (function(){
 "use strict";
-var N=10;
+var N=(window.NONO_N||10);
 var ng=document.getElementById("ng");
 var msgEl=document.getElementById("msg"),filledEl=document.getElementById("filled"),errEl=document.getElementById("errors");
 var sol,mark,fixCell,mode,errors,win,cells,down,longFired,downIdx;
@@ -67,7 +100,7 @@ function gen(){
 }
 function sparse(){
   var f=0;for(var r=0;r<N;r++)for(var c=0;c<N;c++)if(sol[r][c])f++;
-  return f<30||f>70;
+  var t=N*N;return f<t*0.3||f>t*0.7;
 }
 function renderClues(){
   // 线索放在格子上（行左列上，用格内文字代替独立区，简单可靠）
@@ -93,7 +126,7 @@ function checkWin(){
     var t=loadBest();
     var now=startT?Math.round((Date.now()-startT)/1000):0;
     saveBest(now);
-    msgEl.textContent="解出来了！用时 "+now+" 秒"+(now<=t||!t?"（新纪录）":"")+" · 点「新题」";
+    if(window.SFX)window.SFX.win();msgEl.textContent="解出来了！用时 "+now+" 秒"+(now<=t||!t?"（新纪录）":"")+" · 点「新题」";
   }
 }
 function showCell(r,c){
@@ -121,6 +154,7 @@ function build(){
   gen();
   fixCell=[];mark=[];cells=[];errors=0;win=false;startT=0;mode="fill";
   errEl.textContent="0";filledEl.textContent="0";
+  ng.style.gridTemplateColumns="repeat("+N+",34px)";
   ng.innerHTML="";
   for(var r=0;r<N;r++)for(var c=0;c<N;c++){
     var el=document.createElement("div");

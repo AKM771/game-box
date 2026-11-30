@@ -99,7 +99,7 @@ function loop(){
   draw();
 }
 function die(){
-  over=true;run=false;shake=14;
+  over=true;run=false;shake=14;if(window.SFX)window.SFX.bad();
   saveBest();
   msgEl.textContent="撞了！里程 "+score+"m（"+["悠闲","繁忙","噩梦"][diff]+"）· R 重开";
 }

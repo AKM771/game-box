@@ -80,7 +80,7 @@ function setDir(p,d){
   queued[p-1]=nd;
 }
 function endGame(msg){
-  running=false;dead=true;
+  running=false;dead=true;if(window.SFX)window.SFX.over();
   if(timer){clearInterval(timer);timer=null;}
   msgEl.textContent=msg;
   goBtn.textContent="再来一局";

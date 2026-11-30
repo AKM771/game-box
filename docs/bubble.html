@@ -187,7 +187,7 @@ function land(){
     for(var cc2=0;cc2<COLS;cc2++){
       if(grid[rr2][cc2]>=0&&cy(rr2)+R>=H-110){
         state="over";saveBest();
-        msgEl.textContent="压线了…"+score+" 分 · 点画布重开";
+        if(window.SFX)window.SFX.bad();msgEl.textContent="压线了…"+score+" 分 · 点画布重开";
         return;
       }
     }

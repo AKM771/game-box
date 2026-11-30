@@ -92,7 +92,7 @@ function submit(){
   setTimeout(function(){row.classList.remove("new");},500);
   inEl.value="";
   if(a===D){
-    win=true;
+    win=true;if(window.SFX)window.SFX.win();
     saveBest();
     msgEl.textContent="猜中了！"+tries+" 次（"+answer+"）· 点「新题」再来";
     return;

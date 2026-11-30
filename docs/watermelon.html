@@ -75,7 +75,7 @@ function merge(){
       scoreEl.textContent=score;saveBest();
       bigEl.textContent=FR[biggest()].e;
       msgEl.textContent="合成 "+FR[nt].e+" +"+FR[nt].s;
-      if(nt===FR.length-1)setTimeout(function(){if(!over){msgEl.textContent="大西瓜！"+score+" 分 · 继续冲";}},10);
+      if(nt===FR.length-1)setTimeout(function(){if(!over){if(window.SFX)window.SFX.win();msgEl.textContent="大西瓜！"+score+" 分 · 继续冲";}},10);
       return true;   // 每帧只合一个，避免数组震荡
     }
   }
@@ -136,7 +136,7 @@ function step(){
   for(i=0;i<balls.length;i++){
     if(balls[i].spawnT<=0&&balls[i].y-balls[i].r<TOP-30){
       over=true;saveBest();
-      msgEl.textContent="堆出线了…"+score+" 分 · 点画布重开";
+      if(window.SFX)window.SFX.bad();msgEl.textContent="堆出线了…"+score+" 分 · 点画布重开";
       return;
     }
   }

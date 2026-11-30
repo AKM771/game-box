@@ -118,14 +118,14 @@ function press(i){
     if(inputIdx>=want.length){
       phase="between";
       saveBest();
-      msgEl.textContent="对了！第 "+seq.length+" 关通过";
+      if(window.SFX)window.SFX.good();msgEl.textContent="对了！第 "+seq.length+" 关通过";
       timers.push(setTimeout(nextRound,850));
     }
   }else{
     lives--;
     if(lives>0){
       phase="between";
-      msgEl.textContent="按错了！还剩 "+lives+" 条命，重看一遍";
+      if(window.SFX)window.SFX.bad();msgEl.textContent="按错了！还剩 "+lives+" 条命，重看一遍";
       timers.push(setTimeout(showSeq,900));
     }else{
       phase="over";

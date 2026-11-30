@@ -23,7 +23,40 @@ button{font:inherit;padding:6px 18px;border:1px solid #c9c9ce;background:#fff;bo
 <div class="top"><a href="index.html">← 小游戏合集</a></div>
 <h1>俄罗斯方块</h1>
 <div id="wrap">
-  <canvas id="cv" width="250" height="500"></canvas>
+<span id="__msel" data-win="TS_LV" style="display:block;margin:7px 0 9px"><button data-v="1" class="on">第 1 关</button><button data-v="5">第 5 关</button><button data-v="10">第 10 关</button></span>
+<script>
+(function(){
+"use strict";
+var box=document.getElementById("__msel");if(!box)return;
+var W=(box.getAttribute("data-win")||"").split(",");
+var key="md_"+(location.pathname.split("/").pop()||"x")+"_"+W.join("_");
+var loaded=null;
+function apply(v,user){
+  var vals=String(v).split(",");
+  for(var i=0;i<W.length&&i<vals.length;i++){
+    var raw=vals[i],x=parseFloat(raw);
+    window[W[i]]=isNaN(x)?raw:x;
+  }
+  var bs=box.querySelectorAll("button");
+  for(var j=0;j<bs.length;j++)bs[j].classList.toggle("on",bs[j].getAttribute("data-v")===String(v));
+  try{localStorage.setItem(key,String(v));}catch(e){}
+  try{window.dispatchEvent(new Event("modechange"));}catch(e){}
+  if(user&&box.getAttribute("data-reload")&&String(v)!==String(loaded)){
+    loaded=String(v);
+    try{location.reload();}catch(e){}
+  }
+}
+box.addEventListener("click",function(e){
+  var b=e.target;if(!b.getAttribute||!b.getAttribute("data-v"))return;
+  apply(b.getAttribute("data-v"),true);
+});
+var saved=null;try{saved=localStorage.getItem(key);}catch(e){}
+var fb=box.querySelector("button");
+loaded=saved||(fb?fb.getAttribute("data-v"):"");
+apply(loaded,false);
+})();
+</script>
+<p class="tip" style="margin-top:0">点「重开」生效</p>  <canvas id="cv" width="250" height="500"></canvas>
   <div id="side">
     <div>分数<br><b id="score">0</b></div>
     <div style="margin-top:8px">最高<br><b id="best">0</b></div>
@@ -187,7 +220,8 @@ function tick(now){
   requestAnimationFrame(tick);
 }
 function newGame(){
-  newGrid();score=0;level=1;lines=0;dropMs=700;over=false;paused=false;
+  var sl=(window.TS_LV||1);
+  newGrid();score=0;level=sl;lines=(sl-1)*10;dropMs=Math.max(90,700-(sl-1)*60);over=false;paused=false;
   scoreEl.textContent="0";levelEl.textContent="1";
   piece=null;
   var nm=NAMES[Math.floor(Math.random()*7)];
