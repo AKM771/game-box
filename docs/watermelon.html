@@ -64,7 +64,7 @@ function merge(){
     var a=balls[i],b=balls[j];
     if(a.dead||b.dead||a.t!==b.t)continue;
     if(a.t>=FR.length-1)continue;
-    if(Math.hypot(a.x-b.x,a.y-b.y)<(a.r+b.r)*0.85){
+    if(Math.hypot(a.x-b.x,a.y-b.y)<(a.r+b.r)*1.01){   // 物理互推会把重叠球精确推到刚好相切(=半径和) → 阈值必须 ≥1，0.85 永远合不了
       var nt=a.t+1;
       a.dead=b.dead=true;
       var nx=(a.x+b.x)/2,ny=(a.y+b.y)/2;

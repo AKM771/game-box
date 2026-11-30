@@ -80,10 +80,12 @@ function reset(){
 function spawnItem(){
   if(!running)return;
   var isBomb=Math.random()<0.22;
+  var fr=parseFloat(window.FR_S);
+  if(!(fr>0))fr=1;
   items.push({
     x:20+Math.random()*(W-40),
     y:-20,
-    vy:(2.6+Math.random()*1.6+score*0.04)*(window.FR_S||1),   // 越打越快
+    vy:(2.6+Math.random()*1.6+score*0.04)*fr,   // 越打越快 × 模式倍率（防脏字符串）
     bomb:isBomb,
     kind:Math.floor(Math.random()*3),        // 0苹果 1香蕉 2橙
     rot:Math.random()*6
