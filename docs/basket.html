@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>投篮 — 小游戏合集</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f5f6;color:#1b1b1e;font:16px/1.6 -apple-system,"Segoe UI",system-ui,"Microsoft YaHei",sans-serif;text-align:center}
+.top{padding:14px}
+.top a{color:#2f5596;text-decoration:none;font-size:14px}
+h1{font-size:20px;margin:10px 0 6px}
+.info{color:#55555c;font-size:14px;margin:6px 0 14px}
+canvas{background:#fff;border:1px solid #d9d9dd;border-radius:10px;max-width:94vw;touch-action:none}
+.msg{min-height:24px;color:#2f5596;font-weight:600;margin:12px 0 4px}
+.tip{color:#6b6b70;font-size:13px;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="top"><a href="index.html">← 小游戏合集</a></div>
+<h1>投篮</h1>
+<p class="info">进球 <b id="score">0</b>/10 · 最高连中 <b id="best">--</b> · 当前连中 <b id="combo">0</b></p>
+<canvas id="cv" width="420" height="540"></canvas>
+<p class="msg" id="msg">按住瞄准蓄力，松手投篮</p>
+<p class="tip">空格/鼠标按住/手指按住蓄力，松手出手 · 打板擦板也能进 · 10 球一局，空心+2</p>
+<script>
+(function(){
+"use strict";
+var W=420,H=540,GROUND=505;
+var cv=document.getElementById("cv"),ctx=cv.getContext("2d");
+var scoreEl=document.getElementById("score"),bestEl=document.getElementById("best"),
+    comboEl=document.getElementById("combo"),msgEl=document.getElementById("msg");
+var RIMX=318,RIMY=196,RIMW=64,RIM_DY=10;   // 篮筐左沿/高/宽
+var GRAV=0.42;
+var score,best,combo,comboMax,balls,charging,charge,phase,tries;
+
+function bestKey(){return "basket_best";}
+function loadBest(){try{best=parseInt(localStorage.getItem("basket_best")||"0",10)||0;}catch(e){best=0;}bestEl.textContent=best?best:"--";}
+function saveBest(comboMax){
+  if(!best||comboMax>best){best=comboMax;bestEl.textContent=comboMax;
+    try{localStorage.setItem("basket_best",String(comboMax));}catch(e){}}
+}
+function reset(){
+  score=0;combo=0;comboMax=0;charging=false;charge=0;phase="aim";tries=0;
+  balls=[{x:70,y:GROUND-14,r:14,vx:0,vy:0,in:false,scored:false,bounce:0,glass:false}];
+  scoreEl.textContent="0";comboEl.textContent="0";
+  msgEl.textContent="按住瞄准蓄力，松手投篮";
+  loadBest();draw();
+}
+// 力度校准：出手 y=455、筐 y=196 需上升≥259 → vy≥15 才够得着；charge≈0.35~0.7 落筐（手感窗）
+function power(){
+  var ang=-78+charge*14;
+  var sp=15.5+charge*2.0;
+  return {vx:Math.cos(ang*Math.PI/180)*sp,vy:Math.sin(ang*Math.PI/180)*sp};
+}
+function release(){
+  if(!charging||phase!=="aim")return;
+  charging=false;
+  var p=power();
+  var b=balls[0];
+  b.vx=p.vx;b.vy=p.vy;
+  phase="fly";tries++;
+}
+function scored(b){
+  score+=b.glass?1:2;            // 打板 +1，空心 +2
+  if(score>b.scoreMax)b.scoreMax=score;
+  combo++;if(combo>comboMax)comboMax=combo;
+  scoreEl.textContent=score;comboEl.textContent=combo;
+  if(combo>0&&combo>=comboMax)saveBest(comboMax);
+  msgEl.textContent=(combo>1?combo+" 连中！":"进了！")+(b.glass?"（打板 +1）":"（空心 +2）")+" · 第 "+tries+"/10 球";
+  nextBall();
+}
+function miss(){
+  combo=0;comboEl.textContent="0";      // 断连中
+  msgEl.textContent="没进…第 "+tries+"/10 球 · 连中清零";
+  nextBall();
+}
+function nextBall(){
+  if(tries>=10){
+    phase="over";
+    saveBest(comboMax);
+    msgEl.textContent="10 球 "+score+" 分 · 最高连中 "+comboMax+"（纪录 "+best+"）· 点画布再来一局";
+    return;
+  }
+  phase="reset";
+  setTimeout(function(){
+    if(phase==="over")return;
+    balls=[{x:70,y:GROUND-14,r:14,vx:0,vy:0,in:false,scored:false,bounce:0,glass:false}];
+    phase="aim";charge=0;
+    draw();
+  },520);
+}
+function step(){
+  if(charging){charge+=0.018;if(charge>1){charge=1;}}
+  if(phase!=="fly"||!balls.length)return;
+  var b=balls[0];
+  b.vy+=GRAV;b.x+=b.vx;b.y+=b.vy;
+  // 地面
+  if(b.y+b.r>GROUND){
+    b.y=GROUND-b.r;
+    b.vy=-Math.abs(b.vy)*0.5;
+    b.vx*=0.85;
+    b.bounce++;
+    if(b.bounce>6||Math.abs(b.vy)<1.2){phase="missed";setTimeout(miss,500);}
+  }
+  // 板（x=355..361，y=110..230）
+  if(b.x+b.r>355&&b.x<361&&b.y>110&&b.y<230){
+    b.x=355-b.r;b.vx=-Math.abs(b.vx)*0.6;b.glass=true;
+  }
+  // 篮筐判定：球心越过筐沿且从上方进
+  if(!b.scored&&b.vy>0){
+    if(b.x>RIMX+4&&b.x<RIMX+RIMW-4&&b.y>RIMY-2&&b.y<RIMY+RIM_DY+6){
+      b.scored=true;scored(b);return;
+    }
+  }
+  // 筐沿碰撞（两端点弹开）
+  var rl={x:RIMX,y:RIMY},rr={x:RIMX+RIMW,y:RIMY};
+  [rl,rr].forEach(function(pt){
+    var dx=b.x-pt.x,dy=b.y-pt.y,d=Math.hypot(dx,dy);
+    if(d<b.r+3&&b.y<pt.y+4){
+      var nx=dx/d,ny=dy/d;
+      var dot=b.vx*nx+b.vy*ny;
+      b.vx-=2*dot*nx;b.vy-=2*dot*ny;
+      b.x=pt.x+nx*(b.r+3);b.y=pt.y+ny*(b.r+3);
+      b.vx*=0.6;b.vy*=0.6;
+    }
+  });
+  // 飞太远/掉出
+  if(b.x>W+40||b.x<-40||b.y>H+40){phase="missed";miss();}
+}
+function draw(){
+  ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H);
+  // 地板
+  ctx.fillStyle="#DEB887";ctx.fillRect(0,GROUND,W,H-GROUND);
+  ctx.fillStyle="#C8A06A";ctx.fillRect(0,GROUND,W,6);
+  // 板
+  ctx.fillStyle="#eee";ctx.fillRect(355,110,6,120);
+  ctx.strokeStyle="#9a9aa2";ctx.lineWidth=2;ctx.strokeRect(355,110,6,120);
+  // 篮板框
+  ctx.strokeStyle="#9a9aa2";ctx.strokeRect(330,120,31,60);
+  // 筐
+  ctx.strokeStyle="#E53935";ctx.lineWidth=5;
+  ctx.beginPath();ctx.moveTo(RIMX,RIMY);ctx.lineTo(RIMX+RIMW,RIMY);ctx.stroke();
+  // 网
+  ctx.strokeStyle="rgba(255,255,255,.9)";ctx.lineWidth=1.5;
+  for(var i=0;i<=5;i++){
+    ctx.beginPath();
+    ctx.moveTo(RIMX+i*(RIMW/5),RIMY);
+    ctx.lineTo(RIMX+RIMW/2+(i-2.5)*4,RIMY+28);
+    ctx.stroke();
+  }
+  // 球员（简单小人）
+  var shoot=charging?charge*10:0;
+  ctx.fillStyle="#2f5596";
+  ctx.fillRect(56,GROUND-46,20,46);        // 身
+  ctx.fillStyle="#1b1b1e";
+  ctx.beginPath();ctx.arc(66,GROUND-56,13,0,Math.PI*2);ctx.fill();  // 头
+  ctx.fillRect(56,GROUND,8,16);ctx.fillRect(68,GROUND,8,16);        // 腿
+  ctx.strokeStyle="#2f5596";ctx.lineWidth=7;
+  ctx.beginPath();ctx.moveTo(74,GROUND-38);ctx.lineTo(92,GROUND-50-shoot);ctx.stroke();  // 手臂
+  // 球
+  if(balls.length){
+    var b=balls[0];
+    var g=ctx.createRadialGradient(b.x-4,b.y-5,2,b.x,b.y,b.r);
+    g.addColorStop(0,"#FF9800");g.addColorStop(1,"#E65100");
+    ctx.fillStyle=g;
+    ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle="#5d4037";ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,Math.PI*2);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(b.x-b.r,b.y);ctx.lineTo(b.x+b.r,b.y);ctx.stroke();
+    ctx.beginPath();ctx.arc(b.x,b.y+b.r*1.6,b.r,Math.PI,Math.PI*2);ctx.stroke();
+  }
+  // 蓄力线
+  if(charging||phase==="aim"){
+    var p=power();
+    ctx.strokeStyle="rgba(47,85,150,"+(charging?0.9:0.35)+")";
+    ctx.lineWidth=2.5;ctx.setLineDash([7,7]);
+    ctx.beginPath();ctx.moveTo(92,GROUND-50-shoot);
+    ctx.lineTo(92+p.vx*22,(GROUND-50-shoot)+p.vy*22);ctx.stroke();ctx.setLineDash([]);
+  }
+  // 力度条
+  if(charging){
+    ctx.fillStyle="#eee";ctx.fillRect(24,26,180,14);
+    ctx.fillStyle=charge>0.85?"#E53935":"#43A047";
+    ctx.fillRect(24,26,180*charge,14);
+    ctx.strokeStyle="#1b1b1e";ctx.strokeRect(24,26,180,14);
+    ctx.fillStyle="#1b1b1e";ctx.font="12px sans-serif";ctx.textAlign="left";
+    ctx.fillText("力度",28,22);
+  }
+  if(phase==="over"){
+    ctx.fillStyle="rgba(0,0,0,.5)";ctx.fillRect(0,0,W,H);
+    ctx.fillStyle="#fff";ctx.font="bold 24px sans-serif";ctx.textAlign="center";
+    ctx.fillText("点画布再来一局",W/2,H/2);
+  }
+}
+function loop(){step();draw();requestAnimationFrame(loop);}
+function press(){
+  if(phase==="over"){reset();return;}
+  if(phase!=="aim")return;
+  charging=true;charge=0;
+}
+cv.addEventListener("mousedown",function(e){press();});
+window.addEventListener("mouseup",function(){release();});
+cv.addEventListener("touchstart",function(e){press();e.preventDefault();},{passive:false});
+cv.addEventListener("touchend",function(e){release();e.preventDefault();},{passive:false});
+document.addEventListener("keydown",function(e){
+  if(e.key===" "){if(!e.repeat)press();e.preventDefault();}
+  if(e.key==="r"||e.key==="R")reset();
+});
+document.addEventListener("keyup",function(e){
+  if(e.key===" "){release();e.preventDefault();}
+});
+reset();loop();
+})();
+</script>
+</body>
+</html>

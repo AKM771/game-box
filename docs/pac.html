@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>吃豆人 — 小游戏合集</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f5f6;color:#1b1b1e;font:16px/1.6 -apple-system,"Segoe UI",system-ui,"Microsoft YaHei",sans-serif;text-align:center}
+.top{padding:14px}
+.top a{color:#2f5596;text-decoration:none;font-size:14px}
+h1{font-size:20px;margin:10px 0 6px}
+.info{color:#55555c;font-size:14px;margin:6px 0 14px}
+canvas{background:#212121;border:1px solid #d9d9dd;border-radius:10px;max-width:94vw;touch-action:none}
+.msg{min-height:24px;color:#2f5596;font-weight:600;margin:12px 0 4px}
+.tip{color:#6b6b70;font-size:13px;margin-top:6px}
+#pad{margin-top:8px}
+#pad button{font-size:17px;width:54px;height:46px;margin:3px;border:1px solid #c9c9ce;background:#fff;border-radius:8px;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="top"><a href="index.html">← 小游戏合集</a></div>
+<h1>吃豆人</h1>
+<p class="info">分数 <b id="score">0</b> · 最高 <b id="best">0</b> · 命 <b id="lives">3</b> · 豆 <b id="left">0</b></p>
+<canvas id="cv" width="440" height="500"></canvas>
+<p class="msg" id="msg">方向键 / WASD / 滑屏 移动</p>
+<div id="pad">
+  <button data-d="u">↑</button><br>
+  <button data-d="l">←</button><button data-d="d">↓</button><button data-d="r">→</button>
+</div>
+<p class="tip">吃光豆子过关 · 蓝色大力豆可以反过来追鬼 · 撞鬼 -1 命 · 鬼走隧道穿到对面</p>
+<script>
+(function(){
+"use strict";
+// 28x31 迷宫：# 墙 · 豆子  o 大豆  - 空  P 玩家  1..4 鬼屋  G 鬼门
+var MAP=[
+"############################",
+"#............##............#",
+"#.####.#####.##.#####.####.#",
+"#o####.#####.##.#####.####o#",
+"#.####.#####.##.#####.####.#",
+"#..........................#",
+"#.####.##.########.##.####.#",
+"#.####.##.########.##.####.#",
+"#......##....##....##......#",
+"######.##### ## #####.######",
+"     #.##### ## #####.#     ",
+"     #.##          ##.#     ",
+"     #.## ###--### ##.#     ",
+"######.## #      # ##.######",
+"      .   #      #   .      ",
+"######.## #      # ##.######",
+"     #.## ######## ##.#     ",
+"     #.##          ##.#     ",
+"     #.## ######## ##.#     ",
+"######.## ######## ##.######",
+"#............##............#",
+"#.####.#####.##.#####.####.#",
+"#.####.#####.##.#####.####.#",
+"#o..##.......  .......##..o#",
+"###.##.##.########.##.##.###",
+"###.##.##.########.##.##.###",
+"#......##....##....##......#",
+"#.##########.##.##########.#",
+"#.##########.##.##########.#",
+"#..........................#",
+"############################"];
+// 校正：地图必须 31 行 28 列
+var COLS=28,ROWS=31,CS=16;
+var W=COLS*CS,H=ROWS*CS+4;
+var cv=document.getElementById("cv"),ctx=cv.getContext("2d");
+cv.width=W;cv.height=H;
+var scoreEl=document.getElementById("score"),bestEl=document.getElementById("best"),
+    livesEl=document.getElementById("lives"),leftEl=document.getElementById("left"),
+    msgEl=document.getElementById("msg");
+var grid,score,best,lives,px,py,pdir,pnext,frame,eating=0,dots,total;
+var ghosts,ghFright=0,over=false,run=false,win=false;
+var DIR={u:[0,-1],d:[0,1],l:[-1,0],r:[1,0]};
+
+function bestKey(){return "pac_best";}
+function loadBest(){try{best=parseInt(localStorage.getItem("pac_best")||"0",10)||0;}catch(e){best=0;}bestEl.textContent=best;}
+function saveBest(){if(score>best){best=score;bestEl.textContent=best;try{localStorage.setItem("pac_best",String(score));}catch(e){}}}
+function tile(r,c){if(r<0||c<0||r>=ROWS||c>=COLS)return "#";return grid[r][c];}
+function setTile(r,c,v){if(r>=0&&c>=0&&r<ROWS&&c<COLS)grid[r][c]=v;}
+function passable(r,c){var t=tile(r,c);return t!=="#";}
+function reset(full){
+  grid=MAP.map(function(row){var a=row.split("");while(a.length<COLS)a.push(" ");return a.slice(0,COLS);});
+  total=0;
+  for(var r=0;r<ROWS;r++)for(var c=0;c<COLS;c++)if(grid[r][c]==="."||grid[r][c]==="o")total++;
+  dots=total;
+  score=0;lives=full===false?lives:3;
+  px=14;py=23;pdir=DIR.r;pnext=DIR.r;
+  ghosts=[{x:13,y:14,d:DIR.l,c:"#E53935",in:true},
+          {x:14,y:14,d:DIR.l,c:"#FF80AB",in:true},
+          {x:12,y:14,d:DIR.r,c:"#4FC3F7",in:true},
+          {x:15,y:14,d:DIR.r,c:"#FFB74D",in:true}];
+  ghFright=0;over=false;win=false;
+  scoreEl.textContent="0";livesEl.textContent=lives;leftEl.textContent=dots;
+  msgEl.textContent="方向键/WASD/滑屏 移动";
+  loadBest();draw();
+}
+function at(){return grid[py][px];}
+function eat(){
+  var t=at();
+  if(t==="."){setTile(py,px," ");score+=10;dots--;}
+  else if(t==="o"){setTile(py,px," ");score+=50;dots--;ghFright=1;}
+  scoreEl.textContent=score;leftEl.textContent=dots;
+  if(dots<=0){win=true;run=false;saveBest();msgEl.textContent="全吃光了！"+score+" 分 · 点画布重开";}
+}
+function centerWalk(e,step){
+  // 网格中心行走：r/c 槽位。e={x,y} 以槽为单位，step px
+  // 简化：位置存像素，方向到网格中心才转向
+  var cxp=Math.round((e.x)/CS),cyp=Math.round((e.y)/CS);
+  var onX=Math.abs(e.x-cxp*CS)<1.5, onY=Math.abs(e.y-cyp*CS)<1.5;
+  return {onX:onX,onY:onY,cx:cxp,cy:cyp};
+}
+function tick(){
+  if(!run||over||win)return;
+  frame++;
+  // 玩家
+  var spd=2.0;
+  var cxp=Math.round(px/CS),cyp=Math.round(py/CS);
+  var onX=Math.abs(px-cxp*CS)<1.6, onY=Math.abs(py-cyp*CS)<1.6;
+  // 可转向判定
+  function tryDir(d,nx,ny){
+    var tr=Math.round((py+d[1]*CS)/CS),tc=Math.round((px+d[0]*CS)/CS);
+    if(passable(Math.round(py/CS)+d[1],Math.round(px/CS)+d[0])){pdir=d;}
+  }
+  if(pnext&&(onX&&onY)){
+    if(passable(cyp+pnext[1],cxp+pnext[0])){pdir=pnext;}
+  }
+  // 走
+  var d=pdir;
+  var npx=px+d[0]*spd,npy=py+d[1]*spd;
+  var tx=Math.round(npx/CS),ty=Math.round(npy/CS);
+  if(passable(ty,tx)){px=npx;py=npy;}
+  else{
+    // 到墙前对齐
+    if(d[0]!==0)px=(d[0]>0?Math.floor(px/CS):Math.ceil(px/CS))*CS;
+    if(d[1]!==0)py=(d[1]>0?Math.floor(py/CS):Math.ceil(py/CS))*CS;
+  }
+  // 隧道换行
+  if(px<0)px=W-CS;if(px>W-CS)px=0;
+  // 吃豆
+  if(Math.abs(px-Math.round(px/CS)*CS)<2&&Math.abs(py-Math.round(py/CS)*CS)<2)eat();
+  // 鬼
+  for(var g=0;g<ghosts.length;g++)gh(ghosts[g]);
+  // 碰撞
+  for(g=0;g<ghosts.length;g++){
+    var G=ghosts[g];
+    if(Math.abs(G.x-px)<CS*0.7&&Math.abs(G.y-py)<CS*0.7){
+      if(ghFright>0&&G.alive!==false){
+        G.alive=false;G.respawn=120;
+        score+=200;scoreEl.textContent=score;saveBest();
+        msgEl.textContent="吃掉幽灵 +200！";
+      }else if(ghFright<=0&&!(G.in&&false)){
+        // 撞鬼
+        lives--;livesEl.textContent=lives;
+        if(lives<=0){over=true;run=false;saveBest();msgEl.textContent="命没了…"+score+" 分 · 点画布重开";return;}
+        px=14*CS;py=23*CS;pdir=DIR.r;pnext=DIR.r;
+        ghosts.forEach(function(G2){G2.x=13*CS+CS/2;G2.y=14*CS+CS/2;G2.in=true;});
+        msgEl.textContent="被咬！剩 "+lives+" 命";
+        return;
+      }
+    }
+  }
+  if(ghFright>0){ghFright--;if(ghFright===0)msgEl.textContent="大力豆吃完，小心幽灵！";}
+}
+function gh(G){
+  if(G.respawn!=null&&G.respawn>0){
+    G.respawn--;
+    if(G.respawn===0){G.alive=true;G.x=13*CS+CS/2;G.y=14*CS+CS/2;G.in=true;}
+    return;
+  }
+  G.x=G.x||13*CS+CS/2;G.y=G.y||14*CS+CS/2;
+  var spd=G.in?1.2:1.7;
+  var cxp=Math.round(G.x/CS),cyp=Math.round(G.y/CS);
+  var onX=Math.abs(G.x-cxp*CS)<1.6,onY=Math.abs(G.y-cyp*CS)<1.6;
+  if(G.in&&(onX&&onY)&&frame%60===0)G.in=false;   // 出鬼屋
+  if(onX&&onY){
+    // 选方向
+    var opts=[];
+    var ds=[DIR.u,DIR.l,DIR.d,DIR.r];
+    for(var i=0;i<4;i++){
+      var d=ds[i];
+      if(d[0]===-G.d[0]&&d[1]===-G.d[1]&&!(G.in))continue;   // 不回头
+      if(!passable(cyp+d[1],cxp+d[0]))continue;
+      if(G.in&&d===DIR.d&&cyp===14)opts.push(d);
+      else opts.push(d);
+    }
+    if(!opts.length){G.d=[-G.d[0],-G.d[1]];opts=[G.d];}
+    var pick;
+    if(G.in){
+      // 屋内随机
+      pick=opts[Math.floor(Math.random()*opts.length)];
+    }else if(ghFright>0){
+      pick=opts[Math.floor(Math.random()*opts.length)];   // 大力时鬼乱跑
+    }else{
+      // 追玩家（简单贪心）
+      var bestD=null,bestV=1e9;
+      for(i=0;i<opts.length;i++){
+        var d2=opts[i];
+        var nx=cxp+d2[0],ny=cyp+d2[1];
+        var v=Math.abs(nx*CS-px)+Math.abs(ny*CS-py);
+        if(v<bestV){bestV=v;bestD=d2;}
+      }
+      pick=bestD;
+    }
+    G.d=pick;
+  }
+  var nx=G.x+G.d[0]*spd,ny=G.y+G.d[1]*spd;
+  var tx=Math.round(nx/CS),ty=Math.round(ny/CS);
+  if(passable(ty,tx)){G.x=nx;G.y=ny;}
+  else{G.d=[0,0];}
+  if(G.x<0)G.x=W-CS;if(G.x>W-CS)G.x=0;
+}
+function draw(){
+  ctx.fillStyle="#212121";ctx.fillRect(0,0,W,H);
+  for(var r=0;r<ROWS;r++)for(var c=0;c<COLS;c++){
+    var t=grid[r][c];
+    if(t==="#"){
+      ctx.fillStyle="#283593";ctx.fillRect(c*CS,r*CS,CS,CS);
+      ctx.fillStyle="#3949AB";ctx.fillRect(c*CS+2,r*CS+2,CS-4,CS-4);
+    }else if(t==="."){
+      ctx.fillStyle="#FFECB3";ctx.beginPath();ctx.arc(c*CS+CS/2,r*CS+CS/2,2.5,0,Math.PI*2);ctx.fill();
+    }else if(t==="o"){
+      ctx.fillStyle="#FFE082";
+      ctx.globalAlpha=0.6+0.4*Math.abs(Math.sin(frame/8));
+      ctx.beginPath();ctx.arc(c*CS+CS/2,r*CS+CS/2,7,0,Math.PI*2);ctx.fill();
+      ctx.globalAlpha=1;
+    }
+  }
+  // 玩家
+  var mouth=Math.sin(frame/4)*0.6;
+  ctx.fillStyle="#FDD835";
+  ctx.beginPath();
+  var ang=Math.atan2(pdir[1],pdir[0]);
+  ctx.moveTo(px+CS/2,py+CS/2);
+  ctx.arc(px+CS/2,py+CS/2,CS*0.45,ang+mouth,ang+2*Math.PI-mouth);
+  ctx.closePath();ctx.fill();
+  // 鬼
+  for(var g=0;g<ghosts.length;g++){
+    var G=ghosts[g];
+    if(G.respawn!=null&&G.respawn>0&&!G.alive)continue;
+    var fright=ghFright>0;
+    ctx.fillStyle=fright?(ghFright<60?(Math.floor(frame/6)%2?"#fff":"#2835FF"):"#2835FF"):(G.alive===false?"#90A4AE":G.c);
+    var gx=G.x,gy=G.y;
+    ctx.beginPath();
+    ctx.arc(gx,gy,CS*0.45,Math.PI,0);
+    ctx.lineTo(gx+CS*0.45,gy+CS*0.45);
+    // 裙摆
+    var n=3,w=CS*0.9/n;
+    for(var k=0;k<n;k++){
+      ctx.lineTo(gx+CS*0.45-(k+1)*w,gy+CS*0.45-(k%2?4:0));
+      ctx.lineTo(gx+CS*0.45-(k+1)*w-w/2,gy+CS*0.45);
+    }
+    ctx.closePath();ctx.fill();
+    if(!fright&&G.alive!==false){
+      ctx.fillStyle="#fff";
+      ctx.beginPath();ctx.arc(gx-4,gy-3,3.4,0,Math.PI*2);ctx.arc(gx+4,gy-3,3.4,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle="#283593";
+      ctx.beginPath();ctx.arc(gx-3+(G.d[0]*1.5),gy-2,1.8,0,Math.PI*2);ctx.arc(gx+5+(G.d[0]*1.5),gy-2,1.8,0,Math.PI*2);ctx.fill();
+    }
+  }
+  if(over||win){
+    ctx.fillStyle="rgba(0,0,0,.55)";ctx.fillRect(0,0,W,H);
+    ctx.fillStyle="#fff";ctx.font="bold 22px sans-serif";ctx.textAlign="center";
+    ctx.fillText(win?"全通关！":"游戏结束",W/2,H/2);
+    ctx.font="14px sans-serif";ctx.fillText("点画布重开",W/2,H/2+26);
+  }
+}
+function loop(){tick();draw();requestAnimationFrame(loop);}
+function setKey(d){
+  pnext=d;
+}
+document.addEventListener("keydown",function(e){
+  var m={ArrowUp:DIR.u,ArrowDown:DIR.d,ArrowLeft:DIR.l,ArrowRight:DIR.r};
+  if(m[e.key]){setKey(m[e.key]);e.preventDefault();return;}
+  var k=e.key.toLowerCase();
+  if(k==="w")setKey(DIR.u);
+  else if(k==="s")setKey(DIR.d);
+  else if(k==="a")setKey(DIR.l);
+  else if(k==="d")setKey(DIR.r);
+  if(k==="r")reset();
+});
+document.querySelector("#pad").addEventListener("click",function(e){
+  var b=e.target.closest("button");
+  if(!b)return;
+  setKey(DIR[b.dataset.d]);
+});
+cv.addEventListener("mousedown",function(){
+  if(over||win){reset();run=true;return;}
+  if(!run){run=true;msgEl.textContent="GO！";}
+});
+var sx=0,sy=0;
+cv.addEventListener("touchstart",function(e){
+  sx=e.touches[0].clientX;sy=e.touches[0].clientY;
+  if(over||win){reset();run=true;e.preventDefault();return;}
+  if(!run)run=true;
+  e.preventDefault();
+},{passive:false});
+cv.addEventListener("touchend",function(e){
+  var t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;
+  if(Math.abs(dx)<20&&Math.abs(dy)<20)return;
+  if(Math.abs(dx)>Math.abs(dy))setKey(dx>0?DIR.r:DIR.l);
+  else setKey(dy>0?DIR.d:DIR.u);
+  e.preventDefault();
+},{passive:false});
+reset();
+loop();
+})();
+</script>
+</body>
+</html>
