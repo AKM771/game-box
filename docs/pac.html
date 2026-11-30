@@ -29,6 +29,7 @@ canvas{background:#212121;border:1px solid #d9d9dd;border-radius:10px;max-width:
   <button data-d="l">←</button><button data-d="d">↓</button><button data-d="r">→</button>
 </div>
 <p class="tip">吃光豆子过关 · 蓝色大力豆可以反过来追鬼 · 撞鬼 -1 命 · 鬼走隧道穿到对面</p>
+<script src="sfx.js"></script>
 <script>
 (function(){
 "use strict";
@@ -89,23 +90,25 @@ function reset(full){
   for(var r=0;r<ROWS;r++)for(var c=0;c<COLS;c++)if(grid[r][c]==="."||grid[r][c]==="o")total++;
   dots=total;
   score=0;lives=full===false?lives:3;
-  px=14;py=23;pdir=DIR.r;pnext=DIR.r;
-  ghosts=[{x:13,y:14,d:DIR.l,c:"#E53935",in:true},
-          {x:14,y:14,d:DIR.l,c:"#FF80AB",in:true},
-          {x:12,y:14,d:DIR.r,c:"#4FC3F7",in:true},
-          {x:15,y:14,d:DIR.r,c:"#FFB74D",in:true}];
+  px=14*CS;py=23*CS;pdir=DIR.r;pnext=DIR.r;   // 像素=格子×16（格左对齐）
+  ghosts=[{x:13*CS,y:14*CS,d:DIR.l,c:"#E53935",in:true},
+          {x:14*CS,y:14*CS,d:DIR.l,c:"#FF80AB",in:true},
+          {x:12*CS,y:14*CS,d:DIR.r,c:"#4FC3F7",in:true},
+          {x:15*CS,y:14*CS,d:DIR.r,c:"#FFB74D",in:true}];
   ghFright=0;over=false;win=false;
   scoreEl.textContent="0";livesEl.textContent=lives;leftEl.textContent=dots;
   msgEl.textContent="方向键/WASD/滑屏 移动";
   loadBest();draw();
 }
-function at(){return grid[py][px];}
+function at(){var gx=Math.round(px/CS),gy=Math.round(py/CS);return (grid[gy]||[])[gx];}   // px/py 是像素，取格子坐标
+function setAt(gx,gy,v){if(gy>=0&&gy<ROWS&&gx>=0&&gx<COLS)grid[gy][gx]=v;}
 function eat(){
-  var t=at();
-  if(t==="."){setTile(py,px," ");score+=10;dots--;}
-  else if(t==="o"){setTile(py,px," ");score+=50;dots--;ghFright=1;}
+  var gx=Math.round(px/CS),gy=Math.round(py/CS);
+  var t=(grid[gy]||[])[gx];
+  if(t==="."){setAt(gx,gy," ");score+=10;dots--;if(window.SFX)window.SFX.click();}
+  else if(t==="o"){setAt(gx,gy," ");score+=50;dots--;ghFright=1;}
   scoreEl.textContent=score;leftEl.textContent=dots;
-  if(dots<=0){win=true;run=false;saveBest();msgEl.textContent="全吃光了！"+score+" 分 · 点画布重开";}
+  if(dots<=0){win=true;run=false;saveBest();if(window.SFX)window.SFX.win();msgEl.textContent="全吃光了！"+score+" 分 · 点画布重开";}
 }
 function centerWalk(e,step){
   // 网格中心行走：r/c 槽位。e={x,y} 以槽为单位，step px
@@ -156,9 +159,9 @@ function tick(){
       }else if(ghFright<=0&&!(G.in&&false)){
         // 撞鬼
         lives--;livesEl.textContent=lives;
-        if(lives<=0){over=true;run=false;saveBest();msgEl.textContent="命没了…"+score+" 分 · 点画布重开";return;}
+        if(lives<=0){over=true;run=false;saveBest();if(window.SFX)window.SFX.bad();msgEl.textContent="命没了…"+score+" 分 · 点画布重开";return;}
         px=14*CS;py=23*CS;pdir=DIR.r;pnext=DIR.r;
-        ghosts.forEach(function(G2){G2.x=13*CS+CS/2;G2.y=14*CS+CS/2;G2.in=true;});
+        ghosts.forEach(function(G2){G2.x=13*CS;G2.y=14*CS;G2.in=true;});
         msgEl.textContent="被咬！剩 "+lives+" 命";
         return;
       }
@@ -169,10 +172,10 @@ function tick(){
 function gh(G){
   if(G.respawn!=null&&G.respawn>0){
     G.respawn--;
-    if(G.respawn===0){G.alive=true;G.x=13*CS+CS/2;G.y=14*CS+CS/2;G.in=true;}
+    if(G.respawn===0){G.alive=true;G.x=13*CS;G.y=14*CS;G.in=true;}
     return;
   }
-  G.x=G.x||13*CS+CS/2;G.y=G.y||14*CS+CS/2;
+  G.x=G.x===undefined?13*CS:G.x;G.y=G.y===undefined?14*CS:G.y;
   var spd=G.in?1.2:1.7;
   var cxp=Math.round(G.x/CS),cyp=Math.round(G.y/CS);
   var onX=Math.abs(G.x-cxp*CS)<1.6,onY=Math.abs(G.y-cyp*CS)<1.6;
@@ -244,7 +247,7 @@ function draw(){
     if(G.respawn!=null&&G.respawn>0&&!G.alive)continue;
     var fright=ghFright>0;
     ctx.fillStyle=fright?(ghFright<60?(Math.floor(frame/6)%2?"#fff":"#2835FF"):"#2835FF"):(G.alive===false?"#90A4AE":G.c);
-    var gx=G.x,gy=G.y;
+    var gx=G.x+CS/2,gy=G.y+CS/2;   // 格左坐标 → 画中心
     ctx.beginPath();
     ctx.arc(gx,gy,CS*0.45,Math.PI,0);
     ctx.lineTo(gx+CS*0.45,gy+CS*0.45);

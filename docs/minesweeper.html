@@ -35,14 +35,16 @@ h1{font-size:20px;margin:10px 0 6px}
   <button data-lv="e">初级 9×9</button>
   <button data-lv="m">中级 16×16</button>
   <button data-lv="h">高级 16×30</button>
+  <button data-lv="c">自定义</button>
 </div>
 <div id="scroll"><div id="board"></div></div>
 <p class="msg" id="msg"></p>
 <p class="tip">左键翻开 · 右键插旗（手机：点=翻，长按=插旗）· 第一下永远安全 · R 重开</p>
+<script src="sfx.js"></script>
 <script>
 (function(){
 "use strict";
-var LV={e:{r:9,c:9,m:10},m:{r:16,c:16,m:40},h:{r:16,c:30,m:99}};
+var LV={e:{r:9,c:9,m:10},m:{r:16,c:16,m:40},h:{r:16,c:30,m:99},c:{r:12,c:16,m:35}};
 var level="m";
 var rows,cols,mines,grid,mineMap,numMap,first,over,started,flags,revealed,timer,secs;
 var boardEl=document.getElementById("board");
@@ -95,7 +97,7 @@ function startTimer(){
 function stopTimer(){if(timer){clearInterval(timer);timer=null;}}
 function flagCountUpdate(){fcEl.textContent=(mines-flags);}
 function lose(hitEl){
-  over=true;stopTimer();
+  over=true;stopTimer();if(window.SFX)window.SFX.bad();
   for(var r=0;r<rows;r++)for(var c=0;c<cols;c++){
     var cell=grid[r][c];
     if(!mineMap[idx(r,c)]&&cell.classList.contains("fl")){cell.textContent="×";cell.classList.remove("fl");cell.style.color="#E53935";continue;}
@@ -105,7 +107,7 @@ function lose(hitEl){
   msgEl.textContent="踩雷了 · 用时 "+secs+" 秒 · 按 R 重开";
 }
 function win(){
-  over=true;stopTimer();
+  over=true;stopTimer();if(window.SFX)window.SFX.win();
   msgEl.textContent="清完了！用时 "+secs+" 秒";
   var old=null;
   try{old=parseInt(localStorage.getItem(bestKey())||"",10);}catch(e){}
@@ -217,7 +219,15 @@ boardEl.addEventListener("touchmove",function(e){
 },{passive:true});
 var btnList=document.querySelectorAll(".lv button");
 for(var b=0;b<btnList.length;b++){
-  btnList[b].addEventListener("click",function(){level=this.getAttribute("data-lv");build();});
+  btnList[b].addEventListener("click",function(){
+    level=this.getAttribute("data-lv");
+    if(level==="c"){
+      var t=prompt("自定义雷数（5~150，格子 12×16）","35");
+      var mi=parseInt(t,10);
+      if(!isNaN(mi)){LV.c.m=Math.max(5,Math.min(150,mi));}
+    }
+    build();
+  });
 }
 document.addEventListener("keydown",function(e){
   if(e.key==="r"||e.key==="R")build();

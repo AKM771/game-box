@@ -34,6 +34,7 @@ button{font:inherit;padding:6px 18px;border:1px solid #c9c9ce;background:#fff;bo
   </div>
 </div>
 <p class="tip">←→ 移动 · ↑ 旋转 · 空格 硬降 · P 暂停 · R 重开 · 手机：滑动=移动，点屏幕=旋转，下滑=硬降</p>
+<script src="sfx.js"></script>
 <script>
 (function(){
 "use strict";
@@ -58,7 +59,7 @@ var over=false,paused=false,lastFall=0,dropMs=700;
 function loadBest(){try{best=parseInt(localStorage.getItem("tetris_best")||"0",10)||0;}catch(e){best=0;}bestEl.textContent=best;}
 function saveBest(){if(score>best){best=score;bestEl.textContent=best;try{localStorage.setItem("tetris_best",String(best));}catch(e){}}}
 function newGrid(){grid=[];for(var r=0;r<ROWS;r++)grid.push(new Array(COLS).fill(0));}
-function cloneMat(m){return m.map(function(row){return row.slice();});}
+function cloneMat(m){return m.map(function(row){return typeof row==="string"?row.split(""):row.slice();});}
 function rotCW(m){
   var n=cloneMat(m);
   for(var r=0;r<4;r++)for(var c=0;c<4;c++)n[c][3-r]=m[3-c][r];
@@ -82,7 +83,7 @@ function spawn(){
   piece={m:cloneMat(SHAPES[nextPiece.name]),name:nextPiece.name,x:3,y:-1};
   var nm=NAMES[Math.floor(Math.random()*7)];
   nextPiece={name:nm,m:cloneMat(SHAPES[nm])};
-  if(!fits(piece.m,piece.x,piece.y)){over=true;saveBest();}
+  if(!fits(piece.m,piece.x,piece.y)){over=true;saveBest();if(window.SFX)window.SFX.bad();}
   drawNext();
 }
 function lock(){
@@ -101,6 +102,7 @@ function lock(){
     }
   }
   if(cleared){
+    if(window.SFX)window.SFX.pop();
     var gain=[0,100,300,500,800][cleared]*level;
     score+=gain;lines+=cleared;
     level=1+Math.floor(lines/10);

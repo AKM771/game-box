@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>调试 — 小游戏合集</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0a1622 url("bg.jpg") no-repeat center center fixed;background-size:cover;color:#eaf1f8;font:16px/1.7 -apple-system,"Segoe UI",system-ui,"Microsoft YaHei",sans-serif;min-height:100vh}
+.bgveil{position:fixed;inset:0;background:rgba(6,14,26,.55);z-index:0;pointer-events:none}
+body > *{position:relative;z-index:1}
+.wrap{max-width:960px;margin:0 auto;padding:0 20px}
+a{color:#79b8ff}
+header{border-bottom:1px solid rgba(255,255,255,.14);background:rgba(8,18,34,.72)}
+.hd{display:flex;align-items:center;gap:10px;padding:14px 0}
+.hd .logo{width:30px;height:30px;background:#79b8ff;color:#08131f;display:flex;align-items:center;justify-content:center;border-radius:7px;font-weight:700}
+.hd b{font-size:17px}
+.navtabs{display:flex;gap:6px;flex-wrap:wrap;padding:14px 0 6px}
+.navtabs a{font-size:14px;padding:7px 15px;border-radius:99px;text-decoration:none;color:#cdd9ea;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12)}
+.navtabs a.on{background:#79b8ff;color:#08131f;border-color:#79b8ff;font-weight:650}
+h1{font-size:26px;color:#fff;margin:26px 0 4px}
+.lead{color:#cdd9ea;margin:0 0 22px}
+.card{background:rgba(14,26,44,.72);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:20px 22px;margin-bottom:16px;backdrop-filter:blur(6px)}
+.card h2{font-size:17px;color:#fff;margin:0 0 12px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.09)}
+.row:last-child{border-bottom:0}
+.row .lb{font-size:15px}
+.row .sub{font-size:12.5px;color:#9fb0c4;margin-top:2px}
+button,.btn{font:inherit;font-size:14px;padding:8px 18px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);color:#eaf1f8;border-radius:8px;cursor:pointer}
+button:hover,.btn:hover{background:rgba(120,180,255,.28)}
+button.pri{background:#79b8ff;color:#08131f;border-color:#79b8ff;font-weight:650}
+.switch{position:relative;width:52px;height:28px;border-radius:99px;background:rgba(255,255,255,.18);border:0;cursor:pointer;transition:background .15s}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
+.switch.on{background:#43A047}
+.switch.on::after{left:27px}
+textarea{width:100%;min-height:130px;background:#0a1420;color:#c9e2ff;border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:10px;font:13px/1.5 ui-monospace,Consolas,monospace}
+.mono{font:13px ui-monospace,Consolas,monospace;color:#9fe0a0;word-break:break-all}
+.dim{color:#9fb0c4;font-size:13px}
+footer{border-top:1px solid rgba(255,255,255,.14);background:rgba(8,18,34,.72);padding:20px 0 30px;font-size:13.5px;color:#9fb0c4;margin-top:30px}
+
+</style>
+</head>
+<body>
+<div class="bgveil"></div>
+<header><div class="wrap hd"><span class="logo">G</span><b>小游戏合集 · 调试</b></div></header>
+<nav class="wrap navtabs" id="navtabs">
+  <a href="index.html?p=1">游戏 1</a>
+  <a href="index.html?p=2">游戏 2</a>
+  <a href="index.html?p=3">游戏 3</a>
+  <a href="index.html?p=4">游戏 4</a>
+  <a href="settings.html" class="on">设置</a>
+  <a href="debug.html">调试</a>
+</nav>
+<main class="wrap">
+  <h1>调试</h1>
+  <p class="lead">环境自检、实时日志、快速清理。出问题先把这里的红字发我。</p>
+
+  <div class="card">
+    <h2>环境自检</h2>
+    <div id="env" class="mono">检测中…</div>
+    <div style="margin-top:12px"><button id="recheck" class="pri">重新检测</button>
+    <button id="copyEnv">复制诊断</button></div>
+  </div>
+
+  <div class="card">
+    <h2>日志（最近 200 条）</h2>
+    <div id="log" class="mono" style="max-height:280px;overflow:auto;background:#08111c;border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:10px">（运行游戏后这里会有事件；出错的红字也在这）</div>
+    <div style="margin-top:10px"><button id="clearLog">清空日志</button> <button id="testErr" >模拟一条错误</button></div>
+  </div>
+
+  <div class="card">
+    <h2>快速工具</h2>
+    <div class="row"><div><div class="lb">导出存档 JSON</div><div class="sub">把 localStorage 全部内容复制出来备份</div></div><button id="dump">导出</button></div>
+    <div class="row"><div><div class="lb">载入存档 JSON</div><div class="sub">粘贴之前导出的内容回填（谨慎）</div></div><button id="load">载入</button></div>
+    <div class="row"><div><div class="lb">音效压力测试</div><div class="sub">连放 8 个音，检验 AudioContext 是否正常</div></div><button id="stress">测试</button></div>
+    <div class="row"><div><div class="lb">打开全部游戏</div><div class="sub">新标签逐个打开 40 款（慢，慎点）</div></div><button id="openAll">打开</button></div>
+    <textarea id="ta" style="display:none;margin-top:10px"></textarea>
+  </div>
+
+  <div class="card">
+    <h2>版本与源</h2>
+    <div class="mono">Game Box v1.6 · 40 款 · 单文件 HTML · GPL-3.0<br>
+    repo: github.com/AKM771/game-box<br>
+    icons: Google MDI (Apache-2.0) · sound: WebAudio 合成<br>
+    反馈: jjonju361999@qq.com</div>
+  </div>
+</main>
+<footer><div class="wrap">小游戏合集 · 调试页 · 反馈：jjonju361999@qq.com</div></footer>
+<script src="sfx.js"></script>
+<script>
+(function(){
+"use strict";
+  var $=function(s){return document.querySelector(s);};
+  // ---- 环境自检 ----
+  function env(){
+    var lines=[];
+    var ua=navigator.userAgent;
+    lines.push("浏览器: "+ua);
+    lines.push("平台: "+(navigator.platform||"未知")+" · 触屏:"+(("ontouchstart" in window)?"是":"否"));
+    lines.push("视口: "+window.innerWidth+"x"+window.innerHeight+" dpr="+(window.devicePixelRatio||1));
+    lines.push("本地存储: "+(function(){try{localStorage.setItem("_t","1");localStorage.removeItem("_t");return "可用";}catch(e){return "不可用(隐私模式?)";}})());
+    lines.push("AudioContext: "+(window.AudioContext||window.webkitAudioContext?"可用":"不可用"));
+    lines.push("音效开关: "+(window.SFX&&window.SFX.isOn()?"开":"关"));
+    var keys=[];try{for(var k in localStorage){if(k!=="_t")keys.push(k);}}catch(e){}
+    lines.push("存档数: "+keys.length);
+    lines.push("背景图: "+(function(){try{var s=getComputedStyle(document.body).backgroundImage;return s&&s!=="none"?"已加载":"未见";}catch(e){return "未知";}})());
+    lines.push("时间: "+new Date().toISOString());
+    $("#env").innerHTML=lines.join("<br>");
+    return lines.join("\n");
+  }
+  var envTxt="";
+  function check(){envTxt=env();}
+  check();
+  $("#recheck").addEventListener("click",function(){check();window.SFX.click();});
+  $("#copyEnv").addEventListener("click",function(){
+    try{navigator.clipboard.writeText("=== Game Box 诊断 ===\n"+envTxt+"\n--- 日志 ---\n"+getLogTxt());this.textContent="已复制 ✓";var s=this;setTimeout(function(){s.textContent="复制诊断";},1500);}
+    catch(e){$("#ta").style.display="block";$("#ta").value="=== Game Box 诊断 ===\n"+envTxt;}
+    window.SFX.good();
+  });
+  // ---- 日志钩子 ----
+  var lines=[];
+  function stamp(){var d=new Date();return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)+":"+("0"+d.getSeconds()).slice(-2);}
+  function push(kind,msg){
+    lines.push("["+stamp()+"] "+kind+" "+msg);
+    if(lines.length>200)lines.shift();
+    var el=$("#log");
+    el.textContent=lines.join("\n");
+    el.scrollTop=el.scrollHeight;
+  }
+  function getLogTxt(){return lines.join("\n");}
+  ["log","warn","error"].forEach(function(k){
+    var orig=console[k];
+    console[k]=function(){try{push(k.toUpperCase(),Array.prototype.slice.call(arguments).join(" "));}catch(e){} if(orig)orig.apply(console,arguments);};
+  });
+  window.addEventListener("error",function(e){push("ERR",(e.message||"error")+" @"+(e.filename||"")+":"+(e.lineno||0));});
+  window.addEventListener("unhandledrejection",function(e){push("REJ",String(e.reason));});
+  push("SYS","调试页就绪 · "+(new Date()).toLocaleString());
+  $("#clearLog").addEventListener("click",function(){lines=[];$("#log").textContent="（已清空）";});
+  $("#testErr").addEventListener("click",function(){console.error("这是一条测试错误（红字），看到就说明日志钩子正常");window.SFX.bad();});
+  // ---- 工具 ----
+  $("#dump").addEventListener("click",function(){
+    var o={};try{for(var k in localStorage)o[k]=localStorage.getItem(k);}catch(e){}
+    $("#ta").style.display="block";$("#ta").value=JSON.stringify(o,null,1);
+    try{navigator.clipboard.writeText($("#ta").value);this.textContent="已导出并复制 ✓";}catch(e){this.textContent="已导出（手动复制）";}
+    var s=this;setTimeout(function(){s.textContent="导出";},1800);
+    window.SFX.good();
+  });
+  $("#load").addEventListener("click",function(){
+    $("#ta").style.display="block";$("#ta").focus();$("#ta").placeholder="粘贴导出的 JSON，再点一次载入";
+    if(!$("#ta").value.trim())return;
+    try{
+      var o=JSON.parse($("#ta").value);
+      var n=0;for(var k in o){localStorage.setItem(k,o[k]);n++;}
+      this.textContent="已载入 "+n+" 项 ✓";var s=this;setTimeout(function(){s.textContent="载入";},1800);
+      window.SFX.good();check();
+    }catch(e){alert("JSON 解析失败");window.SFX.bad();}
+  });
+  $("#stress").addEventListener("click",function(){
+    window.SFX.set(true);
+    var names=["click","pop","good","coin","drop","jump","shoot","win"];
+    names.forEach(function(n,i){setTimeout(function(){try{window.SFX[n]();}catch(e){console.error(e);}},i*160);});
+    push("SFX","连放 "+names.length+" 个音");
+  });
+  $("#openAll").addEventListener("click",function(){
+    if(!confirm("将在新标签逐个打开 40 款游戏，可能很卡，继续？"))return;
+    var g=["snake","2048","breakout","tetris","minesweeper","flappy","memory","puzzle","gomoku","whack","hanoi","simon","tic","snake2","fruit","othello","sokoban","piano","dodge","points24","digit","typing","match3","sudoku","rps","jump","shooter","guess","pong","solitaire","watermelon","maze","sequence","connect4","reaction","bubble","basket","nonogram","klotski","pac"];
+    g.forEach(function(n,i){setTimeout(function(){window.open(n+".html","_blank");},i*350);});
+    push("OPEN","批量打开 "+g.length+" 款");
+  });
+})();
+</script>
+</body>
+</html>

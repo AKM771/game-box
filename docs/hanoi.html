@@ -35,6 +35,7 @@ button.act{font:inherit;padding:7px 22px;border:1px solid #c9c9ce;background:#ff
 <button class="act" id="reset">重来</button>
 <button class="act" id="solve">演示最短解</button>
 <p class="tip">点柱子移最上面一块：先点源柱、再点目标柱，也可直接点带块的柱子接续 · 全挪到最右就赢</p>
+<script src="sfx.js"></script>
 <script>
 (function(){
 "use strict";
@@ -73,7 +74,7 @@ function doMove(from,to){
 }
 function checkWin(){
   if(posts[2].length===n){
-    solved=true;sel=-1;
+    solved=true;if(window.SFX)window.SFX.win();sel=-1;
     msgEl.textContent="完成！"+moves+" 步"+(moves===minSteps()?"（最优解，漂亮！）":"")+" · 理论最少 "+minSteps()+" 步";
     var old=null;try{old=parseInt(localStorage.getItem(bestKey())||"",10);}catch(e){}
     if(!old||moves<old){try{localStorage.setItem(bestKey(),String(moves));}catch(e){}}

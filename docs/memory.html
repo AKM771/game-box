@@ -38,6 +38,7 @@ h1{font-size:20px;margin:10px 0 6px}
 <div id="board"></div>
 <p class="msg" id="msg"></p>
 <p class="tip">点两张翻牌，一样的就留下 · 步数越少越好 · R 重开</p>
+<script src="sfx.js"></script>
 <script>
 (function(){
 "use strict";
@@ -99,7 +100,7 @@ function flip(card){
     a.classList.remove("open");b.classList.remove("open");
     a.classList.add("done");b.classList.add("done");
     matched++;updateHUD();
-    if(matched===pairs)win();
+    if(matched===pairs){if(window.SFX)window.SFX.win();win();}
   }else{
     lock=true;
     moves++;updateHUD();

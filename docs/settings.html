@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>设置 — 小游戏合集</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0a1622 url("bg.jpg") no-repeat center center fixed;background-size:cover;color:#eaf1f8;font:16px/1.7 -apple-system,"Segoe UI",system-ui,"Microsoft YaHei",sans-serif;min-height:100vh}
+.bgveil{position:fixed;inset:0;background:rgba(6,14,26,.55);z-index:0;pointer-events:none}
+body > *{position:relative;z-index:1}
+.wrap{max-width:960px;margin:0 auto;padding:0 20px}
+a{color:#79b8ff}
+header{border-bottom:1px solid rgba(255,255,255,.14);background:rgba(8,18,34,.72)}
+.hd{display:flex;align-items:center;gap:10px;padding:14px 0}
+.hd .logo{width:30px;height:30px;background:#79b8ff;color:#08131f;display:flex;align-items:center;justify-content:center;border-radius:7px;font-weight:700}
+.hd b{font-size:17px}
+.navtabs{display:flex;gap:6px;flex-wrap:wrap;padding:14px 0 6px}
+.navtabs a{font-size:14px;padding:7px 15px;border-radius:99px;text-decoration:none;color:#cdd9ea;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12)}
+.navtabs a.on{background:#79b8ff;color:#08131f;border-color:#79b8ff;font-weight:650}
+h1{font-size:26px;color:#fff;margin:26px 0 4px}
+.lead{color:#cdd9ea;margin:0 0 22px}
+.card{background:rgba(14,26,44,.72);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:20px 22px;margin-bottom:16px;backdrop-filter:blur(6px)}
+.card h2{font-size:17px;color:#fff;margin:0 0 12px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.09)}
+.row:last-child{border-bottom:0}
+.row .lb{font-size:15px}
+.row .sub{font-size:12.5px;color:#9fb0c4;margin-top:2px}
+button,.btn{font:inherit;font-size:14px;padding:8px 18px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);color:#eaf1f8;border-radius:8px;cursor:pointer}
+button:hover,.btn:hover{background:rgba(120,180,255,.28)}
+button.pri{background:#79b8ff;color:#08131f;border-color:#79b8ff;font-weight:650}
+.switch{position:relative;width:52px;height:28px;border-radius:99px;background:rgba(255,255,255,.18);border:0;cursor:pointer;transition:background .15s}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
+.switch.on{background:#43A047}
+.switch.on::after{left:27px}
+textarea{width:100%;min-height:130px;background:#0a1420;color:#c9e2ff;border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:10px;font:13px/1.5 ui-monospace,Consolas,monospace}
+.mono{font:13px ui-monospace,Consolas,monospace;color:#9fe0a0;word-break:break-all}
+.dim{color:#9fb0c4;font-size:13px}
+footer{border-top:1px solid rgba(255,255,255,.14);background:rgba(8,18,34,.72);padding:20px 0 30px;font-size:13.5px;color:#9fb0c4;margin-top:30px}
+
+</style>
+</head>
+<body>
+<div class="bgveil"></div>
+<header><div class="wrap hd"><span class="logo">G</span><b>小游戏合集 · 设置</b></div></header>
+<nav class="wrap navtabs" id="navtabs">
+  <a href="index.html?p=1">游戏 1</a>
+  <a href="index.html?p=2">游戏 2</a>
+  <a href="index.html?p=3">游戏 3</a>
+  <a href="index.html?p=4">游戏 4</a>
+  <a href="settings.html" class="on">设置</a>
+  <a href="debug.html">调试</a>
+</nav>
+<main class="wrap">
+  <h1>设置</h1>
+  <p class="lead">只存本机，不联网、不上传。改完刷新也在。</p>
+
+  <div class="card">
+    <h2>声音</h2>
+    <div class="row">
+      <div><div class="lb">游戏音效</div><div class="sub">点击/得分/失败的轻提示音，WebAudio 合成，零素材</div></div>
+      <button class="switch" id="sfxSw" aria-label="音效开关"></button>
+    </div>
+    <div class="row">
+      <div><div class="lb">试听</div><div class="sub">听听效果（默认：点击=短音，得分=上行三音）</div></div>
+      <span><button data-snd="click">点击</button> <button data-snd="good">得分</button> <button data-snd="bad">失败</button></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>显示</h2>
+    <div class="row">
+      <div><div class="lb">页面背景</div><div class="sub">站点默认背景图（你上传的蓝光斑）</div></div>
+      <button class="switch on" id="bgSw" aria-label="背景开关"></button>
+    </div>
+    <div class="row">
+      <div><div class="lb">记住上次的游戏分组</div><div class="sub">刷新后回到上次停在的那组（1-4）</div></div>
+      <button class="switch on" id="pageSw" aria-label="分组记忆"></button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>数据</h2>
+    <div class="row">
+      <div><div class="lb">清空所有存档</div><div class="sub">删除全部游戏最高分/最佳记录（不可恢复）</div></div>
+      <button id="wipe">清空存档</button>
+    </div>
+    <div class="row">
+      <div><div class="lb">恢复默认设置</div><div class="sub">音效开、背景开、分组记忆开</div></div>
+      <button id="factory">恢复默认</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>关于</h2>
+    <div class="dim">小游戏合集 Game Box · 纯前端零后端 · 打开即玩<br>
+    反馈：jjonju361999@qq.com · 源码仓库与图标素材见 <a href="debug.html">调试</a> 页</div>
+  </div>
+</main>
+<footer><div class="wrap">小游戏合集 · 设置只存本机 · 反馈：jjonju361999@qq.com</div></footer>
+<script src="sfx.js"></script>
+<script>
+(function(){
+"use strict";
+  var $=function(s){return document.querySelector(s);};
+  function on(k,dflt){try{var v=localStorage.getItem(k);return v===null?dflt:v==="1";}catch(e){return dflt;}}
+  function set(k,v){try{localStorage.setItem(k,v?"1":"0");}catch(e){}}
+  // 音效
+  var sfxSw=$("#sfxSw");
+  function paintSfx(){var v=window.SFX.isOn();sfxSw.classList.toggle("on",v);}
+  paintSfx();
+  sfxSw.addEventListener("click",function(){
+    var v=!window.SFX.isOn();window.SFX.set(v);paintSfx();
+    if(v)window.SFX.good();
+  });
+  document.querySelectorAll("[data-snd]").forEach(function(b){
+    b.addEventListener("click",function(){
+      window.SFX.set(true);paintSfx();
+      window.SFX[b.dataset.snd==="click"?"click":(b.dataset.snd==="good"?"good":"bad")]();
+    });
+  });
+  // 背景
+  var bgSw=$("#bgSw");
+  function applyBg(){var v=on("gb_bg",true);bgSw.classList.toggle("on",v);
+    document.body.style.backgroundImage=v?'url("bg.jpg")':"none";}
+  applyBg();
+  bgSw.addEventListener("click",function(){var v=!on("gb_bg",true);set("gb_bg",v);applyBg();});
+  // 分组记忆
+  var pageSw=$("#pageSw");
+  function paintPage(){pageSw.classList.toggle("on",on("gb_pagemem",true));}
+  paintPage();
+  pageSw.addEventListener("click",function(){var v=!on("gb_pagemem",true);set("gb_pagemem",v);paintPage();});
+  // 数据
+  $("#wipe").addEventListener("click",function(){
+    if(!confirm("确定清空所有游戏存档？此操作不可恢复。"))return;
+    try{
+      var keep={gb_sfx:localStorage.getItem("gb_sfx"),gb_bg:localStorage.getItem("gb_bg"),gb_pagemem:localStorage.getItem("gb_pagemem"),gb_page:localStorage.getItem("gb_page")};
+      localStorage.clear();
+      Object.keys(keep).forEach(function(k){if(keep[k]!==null)localStorage.setItem(k,keep[k]);});
+      window.SFX.bad();
+      this.textContent="已清空 ✓";var self=this;setTimeout(function(){self.textContent="清空存档";},1600);
+    }catch(e){alert("清空失败");}
+  });
+  $("#factory").addEventListener("click",function(){
+    if(!confirm("恢复默认设置？（不清存档）"))return;
+    window.SFX.set(true);paintSfx();
+    set("gb_bg",true);applyBg();set("gb_pagemem",true);paintPage();
+    try{localStorage.removeItem("gb_page");}catch(e){}
+    this.textContent="已恢复 ✓";var self=this;setTimeout(function(){self.textContent="恢复默认";},1600);
+  });
+})();
+</script>
+</body>
+</html>

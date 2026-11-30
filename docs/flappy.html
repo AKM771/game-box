@@ -21,6 +21,7 @@ canvas{background:#9cdcF2;border:1px solid #d9d9dd;border-radius:10px;max-width:
 <p class="info">分数 <b id="score">0</b> · 最高 <b id="best">0</b></p>
 <canvas id="cv" width="420" height="560"></canvas>
 <p class="tip">空格 / 点一下 / 滑屏 = 扇翅膀往上飞 · 钻管道缝 · 撞管或掉地就结束</p>
+<script src="sfx.js"></script>
 <script>
 (function(){
 "use strict";
@@ -49,7 +50,7 @@ function addPipe(){
   pipes.push({x:W+10,top:topH,passed:false});
 }
 function die(){
-  over=true;saveBest();
+  over=true;saveBest();if(window.SFX)window.SFX.bad();
 }
 function step(){
   frame++;

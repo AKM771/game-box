@@ -64,6 +64,7 @@ h1{font-size:20px;margin:10px 0 6px}
 <p class="msg" id="msg">出一个吧：石头剪刀布！</p>
 <div id="log"></div>
 <p class="tip">石头克剪刀、剪刀克布、布克石头 · 选胜负局数，到点算总分 · 手机直接点</p>
+<script src="sfx.js"></script>
 <script>
 (function(){
 "use strict";
@@ -92,11 +93,11 @@ function pick(p){
   var a=Math.floor(Math.random()*3);
   var r=outcome(p,a);
   // 展示
-  youEl.textContent=EMO[p]+"<small>你</small>";
-  aiEl.textContent=EMO[a]+"<small>电脑</small>";
+  youEl.innerHTML=EMO[p]+"<small>你</small>";
+  aiEl.innerHTML=EMO[a]+"<small>电脑</small>";
   youEl.className="hand";aiEl.className="hand";
-  if(r===1){youEl.classList.add("win");aiEl.classList.add("lose");sy++;streak++;saveBest();}
-  else if(r===-1){youEl.classList.add("lose");aiEl.classList.add("win");sa++;streak=0;}
+  if(r===1){youEl.classList.add("win");aiEl.classList.add("lose");sy++;streak++;saveBest();if(window.SFX)window.SFX.good();}
+  else if(r===-1){youEl.classList.add("lose");aiEl.classList.add("win");sa++;streak=0;if(window.SFX)window.SFX.bad();}
   else{sd++;}
   syEl.textContent=sy;saEl.textContent=sa;sdEl.textContent=sd;
   var txt=r===0?"平局：都是"+NAME[p]:(r===1?"你出"+NAME[p]+" 胜 电脑出"+NAME[a]:"你出"+NAME[p]+" 负 电脑出"+NAME[a]);
@@ -114,7 +115,7 @@ function pick(p){
 function resetScore(keepMsg){
   sy=sa=sd=0;
   syEl.textContent="0";saEl.textContent="0";sdEl.textContent="0";
-  youEl.textContent="❓<small>你</small>";aiEl.textContent="❓<small>电脑</small>";
+  youEl.innerHTML="❓<small>你</small>";aiEl.innerHTML="❓<small>电脑</small>";
   youEl.className="hand";aiEl.className="hand";
   if(!keepMsg)msgEl.textContent="出一个吧：石头剪刀布！";
 }

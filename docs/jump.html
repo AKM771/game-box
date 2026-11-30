@@ -23,6 +23,7 @@ canvas{background:#9cdcF2;border:1px solid #d9d9dd;border-radius:10px;max-width:
 <canvas id="cv" width="420" height="560"></canvas>
 <p class="msg" id="msg">按住蓄力，松开起跳</p>
 <p class="tip">空格/鼠标按住/手指按住 = 压缩蓄力，松手跳向右边方块 · 踩中方块心连跳加分 · 落空结束</p>
+<script src="sfx.js"></script>
 <script>
 (function(){
 "use strict";
@@ -60,13 +61,13 @@ function release(){
   if(!charging||anim)return;
   charging=false;
   var need=next.x+next.w/2-(cur.x+cur.w/2);   // 到目标中心的水平距离
+  if(window.SFX)window.SFX.jump();
   var power=charge*260;                       // 最大蓄力 ≈ 260px
   var reach=power;
   var landing=cur.x+cur.w/2+reach;
   var hit=(landing>=next.x+6&&landing<=next.x+next.w-6);
   anim={t:0,from:cur.x+cur.w/2,to:cur.x+cur.w/2+reach,hit:hit,
         fromW:cur.w,toW:hit?next.w:cur.w,side:hit?"n":"o",lz:landing};
-  standT=0;
 }
 function update(){
   if(charging&&!anim){charge=Math.min(1,charge+0.016);}

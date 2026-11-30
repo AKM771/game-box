@@ -45,6 +45,7 @@ button.act{font:inherit;padding:7px 20px;border:1px solid #c9c9ce;background:#ff
 <p class="msg" id="msg">5 轮一测，手别抖</p>
 <button class="act" id="reset">清空记录</button>
 <p class="tip">灰色时别动，变绿那一刻就点 · 空格/点画布都行 · 数据存本机</p>
+<script src="sfx.js"></script>
 <script>
 (function(){
 "use strict";
@@ -105,6 +106,7 @@ function click(){
     return;
   }
   if(state==="ready"){
+    if(window.SFX)window.SFX.pop();
     var ms=Date.now()-t0;
     state="done";
     times.push(ms);

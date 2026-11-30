@@ -11,8 +11,8 @@ body{margin:0;background:#f5f5f6;color:#1b1b1e;font:16px/1.6 -apple-system,"Sego
 .top a{color:#2f5596;text-decoration:none;font-size:14px}
 h1{font-size:20px;margin:10px 0 6px}
 .info{color:#55555c;font-size:14px;margin:6px 0 14px}
-#board{display:inline-grid;grid-template-columns:repeat(4,84px);grid-template-rows:repeat(4,84px);gap:10px;background:#bbada0;padding:10px;border-radius:10px;touch-action:none}
-.cell{background:rgba(238,228,218,.35);border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:30px}
+#board{display:inline-grid;grid-template-columns:repeat(var(--n,4),var(--cs,84px));grid-template-rows:repeat(var(--n,4),var(--cs,84px));gap:10px;background:#bbada0;padding:10px;border-radius:10px;touch-action:none}
+.cell{background:rgba(238,228,218,.35);border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:var(--cf,30px)}
 .c2{background:#eee4da;color:#776e65}.c4{background:#ede0c8;color:#776e65}
 .c8{background:#f2b179;color:#f9f6f2}.c16{background:#f59563;color:#f9f6f2}
 .c32{background:#f67c5f;color:#f9f6f2}.c64{background:#f65e3b;color:#f9f6f2}
@@ -22,6 +22,9 @@ h1{font-size:20px;margin:10px 0 6px}
 .msg{min-height:24px;color:#2f5596;font-weight:600;margin-top:12px}
 .tip{color:#6b6b70;font-size:13px;margin-top:6px}
 button{font:inherit;padding:6px 18px;border:1px solid #c9c9ce;background:#fff;border-radius:6px;cursor:pointer;margin-top:10px}
+.lv{margin:12px 0 4px}
+.lv button{font:inherit;padding:5px 13px;margin:0 4px 0 0;border:1px solid #c9c9ce;background:#fff;border-radius:6px;cursor:pointer}
+.lv button.on{background:#1b1b1e;color:#fff;border-color:#1b1b1e}
 </style>
 </head>
 <body>
@@ -31,17 +34,19 @@ button{font:inherit;padding:6px 18px;border:1px solid #c9c9ce;background:#fff;bo
 <div id="board"></div>
 <p class="msg" id="msg"></p>
 <p class="tip">方向键 / WASD · 手机滑屏 · 相同数字撞到一起就合并</p>
+<span class="lv" id="szsel"><button data-sz="4" class="on">经典 4×4</button><button data-sz="5">挑战 5×5</button><button data-sz="6">地狱 6×6</button></span>
 <button id="new">重新开始</button>
+<script src="sfx.js"></script>
 <script>
 (function(){
 "use strict";
-var board,score,best=0,won=false,over=false;
+var board,score,best=0,won=false,over=false,SZ=4;
 var boardEl=document.getElementById("board"),scoreEl=document.getElementById("score"),
     bestEl=document.getElementById("best"),msgEl=document.getElementById("msg");
 function loadBest(){try{best=parseInt(localStorage.getItem("2048_best")||"0",10)||0;}catch(e){best=0;}bestEl.textContent=best;}
 function saveBest(){if(score>best){best=score;bestEl.textContent=best;try{localStorage.setItem("2048_best",String(best));}catch(e){}}}
 function emptyCells(){
-  var e=[];for(var i=0;i<16;i++){if(board[i]===0)e.push(i);}return e;
+  var e=[];for(var i=0;i<SZ*SZ;i++){if(board[i]===0)e.push(i);}return e;
 }
 function spawn(){
   var e=emptyCells();if(!e.length)return;
@@ -53,7 +58,7 @@ function slide(row){
   for(var i=0;i<a.length-1;i++){
     if(a[i]===a[i+1]){a[i]*=2;s+=a[i];a.splice(i+1,1);}
   }
-  while(a.length<4)a.push(0);
+  while(a.length<SZ)a.push(0);
   return {arr:a,score:s};
 }
 function move(dir){
@@ -61,19 +66,20 @@ function move(dir){
   var moved=false,gain=0;
   var b=board.slice();
   var idx=function(r,c){
-    if(dir===0)return r*4+c;
-    if(dir===1)return c*4+r;
-    if(dir===2)return r*4+(3-c);
-    return (3-r)*4+c;   // 下
+    if(dir===0)return r*SZ+c;
+    if(dir===1)return c*SZ+r;
+    if(dir===2)return r*SZ+(SZ-1-c);
+    return (SZ-1-r)*SZ+c;   // 下
   };
-  for(var r=0;r<4;r++){
-    var row=[b[idx(r,0)],b[idx(r,1)],b[idx(r,2)],b[idx(r,3)]];
+  for(var r=0;r<SZ;r++){
+    var row=[],out=[];
+    for(var ci=0;ci<SZ;ci++)row.push(b[idx(r,ci)]);
     if(dir===1||dir===3)row.reverse();
     var res=slide(row);
-    var out=res.arr.slice();
+    out=res.arr.slice();
     if(dir===1||dir===3)out.reverse();
     gain+=res.score;
-    for(var c=0;c<4;c++){
+    for(var c=0;c<SZ;c++){
       var ni=idx(r,c);
       if(b[ni]!==out[c]){moved=true;b[ni]=out[c];}
     }
@@ -84,7 +90,7 @@ function move(dir){
   scoreEl.textContent=score;
   spawn();
   if(!won){
-    for(var i=0;i<16;i++){if(board[i]>=2048){won=true;msgEl.textContent="到 2048 了！还能继续冲";break;}}
+    for(var i=0;i<SZ*SZ;i++){if(board[i]>=2048){won=true;msgEl.textContent="到 2048 了！还能继续冲";break;}}
   }
   if(!emptyCells().length&&!canMerge()){
     over=true;
@@ -94,10 +100,10 @@ function move(dir){
   draw();
 }
 function canMerge(){
-  for(var r=0;r<4;r++)for(var c=0;c<4;c++){
-    var v=board[r*4+c];
-    if(c<3&&v===board[r*4+c+1])return true;
-    if(r<3&&v===board[(r+1)*4+c])return true;
+  for(var r=0;r<SZ;r++)for(var c=0;c<SZ;c++){
+    var v=board[r*SZ+c];
+    if(c<SZ-1&&v===board[r*SZ+c+1])return true;
+    if(r<SZ-1&&v===board[(r+1)*SZ+c])return true;
   }
   return false;
 }
@@ -107,14 +113,21 @@ function clsOf(v){
 }
 function draw(){
   var html="";
-  for(var i=0;i<16;i++){
+  for(var i=0;i<SZ*SZ;i++){
     var v=board[i];
     html+='<div class="'+clsOf(v)+'">'+(v||"")+"</div>";
   }
   boardEl.innerHTML=html;
 }
+// SZ_SELECT
+function setSZ(){
+  var cs=SZ===4?84:(SZ===5?70:58),cf=SZ===4?30:(SZ===5?25:21);
+  boardEl.style.setProperty('--n',String(SZ));
+  boardEl.style.setProperty('--cs',cs+'px');
+  boardEl.style.setProperty('--cf',cf+'px');
+}
 function newGame(){
-  board=new Array(16).fill(0);
+  board=new Array(SZ*SZ).fill(0);
   score=0;won=false;over=false;
   scoreEl.textContent="0";msgEl.textContent="";
   spawn();spawn();draw();
@@ -138,7 +151,15 @@ boardEl.addEventListener("touchend",function(e){
   e.preventDefault();
 },{passive:false});
 document.getElementById("new").addEventListener("click",newGame);
-loadBest();newGame();
+document.querySelector("#szsel").addEventListener("click",function(e){
+  var b=e.target;if(b.tagName!=="BUTTON")return;
+  SZ=parseInt(b.getAttribute("data-sz"),10)||4;
+  document.querySelectorAll("#szsel button").forEach(function(x){x.classList.toggle("on",x===b);});
+  try{localStorage.setItem("g2048_sz",String(SZ));}catch(err){}
+  setSZ();newGame();
+});
+try{var _sz=parseInt(localStorage.getItem("g2048_sz"),10);if(_sz>=4&&_sz<=6){SZ=_sz;setSZ();document.querySelectorAll("#szsel button").forEach(function(x){x.classList.toggle("on",x.getAttribute("data-sz")==String(SZ));});}}catch(err){}
+setSZ();loadBest();newGame();
 })();
 </script>
 </body>

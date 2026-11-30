@@ -23,6 +23,7 @@ canvas{background:#1b1b1e;border:1px solid #d9d9dd;border-radius:10px;max-width:
 <canvas id="cv" width="420" height="600"></canvas>
 <p class="msg" id="msg">鼠标/手指拖着飞机走，自动开火</p>
 <p class="tip">拖动移动 · 空格/点一下也发一颗 · 撞敌机 -1 命 · 吃❤回血 · 敌机压境越打越密</p>
+<script src="sfx.js"></script>
 <script>
 (function(){
 "use strict";
@@ -63,7 +64,8 @@ function update(){
   for(var i=0;i<stars.length;i++){stars[i].y+=stars[i].s;if(stars[i].y>H){stars[i].y=0;stars[i].x=Math.random()*W;}}
   // 开火
   fireT--;
-  if(fireT<=0){shots.push({x:px,y:py-20});fireT=11;}
+  if(fireT<=0){shots.push({x:px,y:py-20});fireT=11;
+    if(window.SFX){window._ft=(window._ft||0)+1;if(window._ft%4===0)window.SFX.shoot();}}
   for(i=shots.length-1;i>=0;i--){
     shots[i].y-=8;
     if(shots[i].y<-10)shots.splice(i,1);
@@ -98,7 +100,7 @@ function update(){
           enemies.splice(j,1);
           var gain=[10,40,25][e2.kind];
           score+=gain;scoreEl.textContent=score;saveBest();
-          if(Math.random()<0.12)items.push({x:e2.x+e2.w/2,y:e2.y+e2.w/2,v:2.2});
+          if(Math.random()<0.12){items.push({x:e2.x+e2.w/2,y:e2.y+e2.w/2,v:2.2});if(window.SFX)window.SFX.coin();}
         }
         done=true;break;
       }
@@ -118,7 +120,7 @@ function update(){
   }
 }
 function die(){
-  over=true;run=false;saveBest();
+  over=true;run=false;saveBest();if(window.SFX)window.SFX.bad();
   msgEl.textContent="坠机…"+score+" 分 · 点画布重开";
 }
 function drawShip(x,y,enemy){
