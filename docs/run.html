@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>恐龙跑酷 — 小游戏合集</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f5f6;color:#1b1b1e;font:16px/1.6 -apple-system,"Segoe UI",system-ui,"Microsoft YaHei",sans-serif;text-align:center}
+.top{padding:14px}
+.top a{color:#2f5596;text-decoration:none;font-size:14px}
+h1{font-size:20px;margin:10px 0 6px}
+.info{color:#55555c;font-size:14px;margin:6px 0 14px}
+canvas{background:#fff;border:1px solid #d9d9dd;border-radius:10px;max-width:94vw;touch-action:none}
+.msg{min-height:24px;color:#2f5596;font-weight:600;margin:12px 0 4px}
+.tip{color:#6b6b70;font-size:13px;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="top"><a href="index.html">← 小游戏合集</a></div>
+<h1>恐龙跑酷</h1>
+<p class="info">分数 <b id="score">0</b> · 最高 <b id="best">0</b> · 距离 <b id="dist">0</b>m</p>
+<canvas id="cv" width="700" height="240"></canvas>
+<p class="msg" id="msg"></p>
+<p class="tip">空格/点屏跳跃（按久跳更高）· ↓ 蹲下（高障碍）· 低空飞行的翼龙要蹲 · 撞了重开</p>
+<script>
+(function(){
+"use strict";
+var W=700,H=240,GY=H-40;
+var cv=document.getElementById("cv"),ctx=cv.getContext("2d");
+var scoreEl=document.getElementById("score"),bestEl=document.getElementById("best"),distEl=document.getElementById("dist"),msgEl=document.getElementById("msg");
+var best=0,over=false,started=false,frame=0,score=0,dist=0,spd=6;
+var dino={x:70,y:GY,v:0,duck:false,ground:true};
+var obstacles=[],clouds=[],debris=[],jumpHold=0,downKey=false;
+var spawner=0,cloudTimer=0,shake=0;
+
+function loadBest(){try{best=parseInt(localStorage.getItem("run_best")||"0",10)||0;}catch(e){best=0;}bestEl.textContent=best;}
+function saveBest(){if(score>best){best=score;bestEl.textContent=score;try{localStorage.setItem("run_best",String(best));}catch(e){}}}
+function reset(){
+  obstacles=[];clouds=[];debris=[];
+  dino={x:70,y:GY,v:0,duck:false,ground:true};
+  score=0;dist=0;spd=6;frame=0;over=false;started=false;spawner=70;
+  scoreEl.textContent="0";distEl.textContent="0";msgEl.textContent="点一下开始";
+  loadBest();draw();
+}
+function jump(){
+  if(over){reset();started=true;return;}
+  if(!started){started=true;msgEl.textContent="";}
+  if(dino.ground){dino.v=-12.5;dino.ground=false;dino.duck=false;jumpHold=1;
+    if(window.SFX)window.SFX.jump();}
+}
+function duck(on){
+  dino.duck=on&&dino.ground;
+}
+function spawn(){
+  var roll=Math.random();
+  if(roll<0.55){
+    obstacles.push({x:W+20,y:GY,w:22,h:38,t:0});            // 小仙人掌
+  }else if(roll<0.8){
+    obstacles.push({x:W+20,y:GY,w:46,h:38,t:0});            // 大仙人掌
+  }else{
+    // 翼龙：低空，蹲着过 / 跳过（低）
+    var low=Math.random()<0.5;
+    obstacles.push({x:W+20,y:GY-(low?58:40),w:40,h:22,t:0});
+  }
+}
+function step(){
+  frame++;
+  if(!started||over)return;
+  spd=Math.min(13,6+score/220);
+  dist+=spd*0.1;
+  distEl.textContent=Math.floor(dist);
+  if(frame%4===0){score++;scoreEl.textContent=score;}
+  // 跳跃（长按衰减小）
+  if(!dino.ground){
+    dino.v+=0.62;
+    if(jumpHold&&jumpHold<14){jumpHold+=0.35;dino.v-=0.32;jumpHold=(jumpHold>14)?14:jumpHold;}
+    dino.y+=dino.v;
+    if(dino.y>=GY){dino.y=GY;dino.v=0;dino.ground=true;for(var b=0;b<5;b++)debris.push({x:dino.x,y:GY,vx:-2-Math.random()*2,vy:-Math.random()*2,life:14});}
+  }
+  duck(downKey||false);
+  // 生成
+  spawner--;
+  if(spawner<=0){spawn();spawner=Math.max(46,Math.floor(110-score*0.6)+Math.floor(Math.random()*40));}
+  // 云
+  cloudTimer--;
+  if(cloudTimer<=0){clouds.push({x:W+40,y:30+Math.random()*70});cloudTimer=90+Math.floor(Math.random()*70);}
+  for(var i=clouds.length-1;i>=0;i--){clouds[i].x-=spd*0.35;if(clouds[i].x<-60)clouds.splice(i,1);}
+  // 障碍
+  var dh=dino.duck?22:38;
+  var dr={x:dino.x,y:dino.y-dh,w:dino.duck?44:26,h:dh};
+  for(var k=obstacles.length-1;k>=0;k--){
+    var o=obstacles[k];o.x-=spd;
+    if(o.x<-60){obstacles.splice(k,1);continue;}
+    if(dr.x<o.x+o.w-4&&dr.x+dr.w>o.x+4&&dr.y<o.y+o.h-2&&dr.y+dr.h>o.y+2){
+      over=true;started=false;saveBest();
+      shake=12;msgEl.textContent="撞了！"+score+" 分 · 点画布重来";
+      if(window.SFX)window.SFX.bad();
+      return;
+    }
+  }
+  // 尘
+  for(var e=debris.length-1;e>=0;e--){
+    var q=debris[e];q.x+=q.vx;q.y+=q.vy;q.vy+=0.25;q.life--;
+    if(q.life<=0)debris.splice(e,1);
+  }
+  if(shake>0)shake--;
+}
+function drawDino(){
+  var duck_=dino.duck;
+  var h=duck_?22:38,w=duck_?44:26;
+  var x=dino.x,y=dino.y-h;
+  ctx.fillStyle="#546E7A";
+  ctx.fillRect(x,y,w,h);
+  // 头
+  ctx.fillRect(x+w-6,y-10,18,14);
+  // 眼
+  ctx.fillStyle="#fff";
+  ctx.fillRect(x+w-2,y-7,4,4);
+  // 腿（跑动交替）
+  ctx.fillStyle="#546E7A";
+  if(!duck_){
+    var ph=Math.floor(frame/6)%2;
+    ctx.fillRect(x+3,y+h,7,ph?6:4);
+    ctx.fillRect(x+w-11,y+h,7,ph?4:6);
+  }else{
+    ctx.fillRect(x+4,y+h,10,4);
+    ctx.fillRect(x+w-14,y+h,10,4);
+  }
+}
+function drawCactus(o){
+  ctx.fillStyle="#2E7D32";
+  if(o.w>30){ // 大仙人掌
+    ctx.fillRect(o.x+16,o.y,14,o.h);
+    ctx.fillRect(o.x,o.y+8,14,8);
+    ctx.fillRect(o.x,o.y+8,8,20);
+    ctx.fillRect(o.x+32,o.y+4,14,8);
+    ctx.fillRect(o.x+38,o.y+4,8,22);
+  }else{
+    ctx.fillRect(o.x+7,o.y,9,o.h);
+    ctx.fillRect(o.x,o.y+8,7,7);
+    ctx.fillRect(o.x+16,o.y+14,6,7);
+  }
+}
+function drawPtero(o){
+  ctx.fillStyle="#E53935";
+  ctx.fillRect(o.x+6,o.y+7,28,9);
+  ctx.fillRect(o.x+30,o.y+3,10,8);
+  // 翼
+  var fl=Math.floor(frame/8)%2;
+  ctx.fillRect(o.x+8,fl?o.y-6:o.y+2,14,7);
+  ctx.fillRect(o.x+22,fl?o.y+13:o.y+15,14,7);
+}
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  ctx.save();
+  if(shake>0)ctx.translate((Math.random()-0.5)*shake,(Math.random()-0.5)*shake);
+  // 云
+  ctx.fillStyle="#ECEFF1";
+  for(var c=0;c<clouds.length;c++){
+    var q=clouds[c];
+    ctx.beginPath();ctx.arc(q.x,q.y,12,0,Math.PI*2);ctx.arc(q.x+14,q.y-6,15,0,Math.PI*2);ctx.arc(q.x+30,q.y,11,0,Math.PI*2);ctx.fill();
+  }
+  // 地面
+  ctx.strokeStyle="#90A4AE";ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(0,GY+0.5);ctx.lineTo(W,GY+0.5);ctx.stroke();
+  // 坑洼装饰
+  ctx.strokeStyle="#CFD8DC";
+  for(var gx=frame*0.4%80-80;gx<W;gx+=80){
+    ctx.beginPath();ctx.moveTo(gx,GY+10);ctx.lineTo(gx+22,GY+10);ctx.stroke();
+  }
+  for(var i=0;i<obstacles.length;i++){
+    var o=obstacles[i];
+    if(o.w>34&&o.h<30)drawPtero(o);else drawCactus(o);
+  }
+  drawDino();
+  // 尘
+  ctx.fillStyle="#B0BEC5";
+  for(var e=0;e<debris.length;e++){
+    var q=debris[e];
+    ctx.globalAlpha=Math.max(0,q.life/14);
+    ctx.fillRect(q.x,q.y,3,3);
+  }
+  ctx.globalAlpha=1;
+  if(!started&&!over){
+    ctx.fillStyle="rgba(0,0,0,.06)";ctx.fillRect(0,0,W,H);
+    ctx.fillStyle="#455A64";ctx.textAlign="center";
+    ctx.font="18px sans-serif";
+    ctx.fillText("空格/点击 开跑",W/2,H/2);
+  }
+  if(over){
+    ctx.fillStyle="rgba(0,0,0,.45)";ctx.fillRect(0,0,W,H);
+    ctx.fillStyle="#fff";ctx.textAlign="center";
+    ctx.font="bold 26px sans-serif";
+    ctx.fillText("撞了 · "+score+" 分",W/2,H/2-6);
+    ctx.font="15px sans-serif";
+    ctx.fillText("点画布重来",W/2,H/2+22);
+  }
+  ctx.restore();
+}
+function loop(){step();draw();requestAnimationFrame(loop);}
+cv.addEventListener("mousedown",function(e){e.preventDefault();jump();});
+cv.addEventListener("touchstart",function(e){e.preventDefault();jump();},{passive:false});
+document.addEventListener("keydown",function(e){
+  if(e.key===" "||e.key==="ArrowUp"||e.key==="w"||e.key==="W"){jump();e.preventDefault();}
+  if(e.key==="ArrowDown"||e.key==="s"||e.key==="S"){downKey=true;e.preventDefault();}
+  if(e.key==="r"||e.key==="R")reset();
+});
+document.addEventListener("keyup",function(e){
+  if(e.key==="ArrowDown"||e.key==="s"||e.key==="S")downKey=false;
+});
+loadBest();reset();loop();
+})();
+</script>
+</body>
+</html>

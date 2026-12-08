@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>连连看 — 小游戏合集</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f5f6;color:#1b1b1e;font:16px/1.6 -apple-system,"Segoe UI",system-ui,"Microsoft YaHei",sans-serif;text-align:center}
+.top{padding:14px}
+.top a{color:#2f5596;text-decoration:none;font-size:14px}
+h1{font-size:20px;margin:10px 0 6px}
+.info{color:#55555c;font-size:14px;margin:6px 0 12px}
+#hud{margin-bottom:10px}
+#hud button{font:inherit;font-size:13px;padding:6px 16px;border:1px solid #c9c9ce;background:#fff;border-radius:6px;cursor:pointer}
+#board{display:inline-grid;grid-template-columns:repeat(12,50px);gap:4px;background:#c9c9ce;padding:8px;border-radius:10px;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.tc{width:50px;height:50px;border-radius:8px;background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:24px;transition:transform .12s,opacity .12s;position:relative}
+.tc.on{box-shadow:0 0 0 3px #1E88E5 inset}
+.tc.out{opacity:0;pointer-events:none;transform:scale(.6)}
+#cv2{display:none;margin-top:10px}
+.msg{min-height:24px;color:#2f5596;font-weight:600;margin:10px 0 4px}
+.tip{color:#6b6b70;font-size:13px;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="top"><a href="index.html">← 小游戏合集</a></div>
+<h1>连连看</h1>
+<p class="info">用时 <b id="secs">0</b> 秒 · 对 <b id="done">0</b>/48 · 剩 <b id="left">96</b></p>
+<div id="hud"><button id="reshuffle">重开（重排）</button></div>
+<div id="board"></div>
+<canvas id="cv2" width="644" height="444"></canvas>
+<p class="msg" id="msg"></p>
+<p class="tip">点两张一样的连——路径最多拐 2 个弯，中间得是空的。卡住点「重开」重排</p>
+<script>
+(function(){
+"use strict";
+var COLS=12,ROWS=8,CELL=50,GAP=4,PAD=8;
+var SYM=[["♠","#1b1b1e"],["♥","#E53935"],["♣","#43A047"],["♦","#1E88E5"],
+         ["★","#FB8C00"],["●","#8E24AA"],["▲","#00897B"],["■","#5E35B1"]];
+var board=null,alive=null,sel=-1,doneN=0,secs=0,timer=null,over=true;
+var boardEl=document.getElementById("board"),cv2=document.getElementById("cv2"),c2=cv2.getContext("2d");
+var secsEl=document.getElementById("secs"),doneEl=document.getElementById("done"),
+    leftEl=document.getElementById("left"),msgEl=document.getElementById("msg"),
+    reshuffleBtn=document.getElementById("reshuffle");
+
+function idx(r,c){return r*COLS+c;}
+function cell(i){return boardEl.children[i];}
+
+function build(){
+  var arr=[];
+  for(var p=0;p<48;p++){var s=p%8;arr.push(s);arr.push(s);}
+  for(var i=arr.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=arr[i];arr[i]=arr[j];arr[j]=t;}
+  board=arr;alive=new Array(COLS*ROWS).fill(true);sel=-1;doneN=0;secs=0;over=false;
+  if(timer)clearInterval(timer);
+  secsEl.textContent="0";doneEl.textContent="0";leftEl.textContent="96";msgEl.textContent="";
+  boardEl.innerHTML="";
+  for(var k=0;k<COLS*ROWS;k++){
+    var d=document.createElement("div");
+    d.className="tc";
+    d.textContent=SYM[board[k]][0];
+    d.style.color=SYM[board[k]][1];
+    d.setAttribute("data-i",String(k));
+    boardEl.appendChild(d);
+  }
+  timer=setInterval(function(){
+    if(over)return;
+    secs++;secsEl.textContent=secs;
+  },1000);
+  // 开局保证有解（40 次原地重排兜底）
+  var g0=0;
+  while(!hasAnyPair()&&g0++<40){reshuffle(true);}
+}
+
+function ok(r,c){return r>=0&&r<ROWS&&c>=0&&c<COLS;}
+function empty(r,c){return ok(r,c)&&!alive[idx(r,c)];}
+
+// 直线可通（同行/同列，中间全空，不含两端）
+function lineClear(r1,c1,r2,c2){
+  if(r1===r2){
+    if(c1===c2)return false;
+    var a=Math.min(c1,c2)+1,b=Math.max(c1,c2);
+    for(var c=a;c<b;c++)if(!empty(r1,c))return false;
+    return true;
+  }
+  if(c1===c2){
+    var a2=Math.min(r1,r2)+1,b2=Math.max(r1,r2);
+    for(var r=a2;r<b2;r++)if(!empty(r,c1))return false;
+    return true;
+  }
+  return false;
+}
+
+// 从 (r,c) 直线可达的所有空格/目标点（四方向扫描）
+function reach(r,c){
+  var out=[];
+  var D=[[0,1],[0,-1],[1,0],[-1,0]];
+  for(var d=0;d<4;d++){
+    var dr=D[d][0],dc=D[d][1],rr=r+dr,cc=c+dc;
+    while(ok(rr,cc)&&empty(rr,cc)){out.push([rr,cc]);rr+=dr;cc+=dc;}
+    if(ok(rr,cc)&&!empty(rr,cc)){out.push([rr,cc]);}  // 撞到的也收集（可能是目标）
+  }
+  return out;
+}
+
+function canLink(i1,i2){
+  var r1=Math.floor(i1/COLS),c1=i1%COLS,r2=Math.floor(i2/COLS),c2=i2%COLS;
+  if(i1===i2)return false;
+  if(board[i1]!==board[i2])return false;
+  // 0 拐
+  if(lineClear(r1,c1,r2,c2))return true;
+  // 1 拐：两个角
+  if(empty(r1,c2)&&lineClear(r1,c1,r1,c2)&&lineClear(r1,c2,r2,c2))return true;
+  if(empty(r2,c1)&&lineClear(r1,c1,r2,c1)&&lineClear(r2,c1,r2,c2))return true;
+  // 2 拐：a 可达空格作为第一个拐点
+  var pts=reach(r1,c1);
+  for(var k=0;k<pts.length;k++){
+    var pr=pts[k][0],pc=pts[k][1];
+    if(pr===r2&&pc===c2)continue;
+    if(lineClear(pr,pc,r2,c2))return true;
+    if(empty(pr,c2)&&lineClear(pr,pc,pr,c2)&&lineClear(pr,c2,r2,c2))return true;
+    if(empty(r2,pc)&&lineClear(pr,pc,r2,pc)&&lineClear(r2,pc,r2,c2))return true;
+  }
+  return false;
+}
+
+function drawLink(i1,i2){
+  cv2.style.display="block";
+  var r1=Math.floor(i1/COLS),c1=i1%COLS,r2=Math.floor(i2/COLS),cc2=i2%COLS;
+  var path=null;
+  if(lineClear(r1,c1,r2,cc2))path=[[c1,r1],[cc2,r2]];
+  else if(empty(r1,cc2)&&lineClear(r1,c1,r1,cc2)&&lineClear(r1,cc2,r2,cc2))path=[[c1,r1],[cc2,r1],[cc2,r2]];
+  else if(empty(r2,c1)&&lineClear(r1,c1,r2,c1)&&lineClear(r2,c1,r2,cc2))path=[[c1,r1],[c1,r2],[cc2,r2]];
+  else{
+    var ptsA=reach(r1,c1);
+    outer:
+    for(var k=0;k<ptsA.length;k++){
+      var pr=ptsA[k][0],pc=ptsA[k][1];
+      if(pr===r2&&pc===cc2)continue;
+      if(lineClear(pr,pc,r2,cc2)){path=[[c1,r1],[pc,pr],[cc2,r2]];break outer;}
+      if(empty(pr,cc2)&&lineClear(pr,pc,pr,cc2)&&lineClear(pr,cc2,r2,cc2)){path=[[c1,r1],[pc,pr],[cc2,pr],[cc2,r2]];break outer;}
+      if(empty(r2,pc)&&lineClear(pr,pc,r2,pc)&&lineClear(r2,pc,r2,cc2)){path=[[c1,r1],[pc,pr],[pc,r2],[cc2,r2]];break outer;}
+    }
+  }
+  if(!path)return;
+  c2.clearRect(0,0,cv2.width,cv2.height);
+  c2.strokeStyle="#1E88E5";c2.lineWidth=3;c2.lineCap="round";
+  c2.beginPath();
+  for(var q=0;q<path.length;q++){
+    var x=PAD+path[q][0]*(CELL+GAP)+CELL/2, y=PAD+path[q][1]*(CELL+GAP)+CELL/2;
+    if(q===0)c2.moveTo(x,y);else c2.lineTo(x,y);
+  }
+  c2.stroke();
+}
+
+function pick(i){
+  if(over||!alive[i])return;
+  if(sel<0){
+    sel=i;cell(i).classList.add("on");
+    return;
+  }
+  if(sel===i){cell(i).classList.remove("on");sel=-1;return;}
+  if(board[sel]!==board[i]){
+    cell(sel).classList.remove("on");
+    sel=i;cell(i).classList.add("on");
+    return;
+  }
+  if(canLink(sel,i)){
+    var a=sel,b=i;
+    drawLink(a,b);
+    cell(a).classList.add("out");cell(b).classList.add("out");
+    cell(a).classList.remove("on");
+    alive[a]=false;alive[b]=false;
+    sel=-1;doneN++;
+    doneEl.textContent=doneN;leftEl.textContent=String(doneN*2<96?96-doneN*2:0);
+    setTimeout(function(){
+      cv2.style.display="none";
+      c2.clearRect(0,0,cv2.width,cv2.height);
+    },220);
+    if(doneN>=48){
+      over=true;if(timer)clearInterval(timer);
+      var best=null;try{best=parseInt(localStorage.getItem("link_best")||"",10)||0;}catch(e){}
+      var isBest=!best||secs<best;
+      if(isBest){try{localStorage.setItem("link_best",String(secs));}catch(e){}best=secs;}
+      msgEl.textContent="全部连完了！"+secs+" 秒"+(isBest?"（新纪录）":"（纪录 "+best+" 秒）")+" · 点「重开」再来";
+      if(window.SFX)window.SFX.win();
+    }else if(!hasAnyPair()){
+      msgEl.textContent="卡死了…自动重排剩余";
+      if(window.SFX)window.SFX.bad();
+      var g2=0;
+      reshuffle(true);
+      while(!hasAnyPair()&&g2++<40)reshuffle(true);
+      if(!hasAnyPair())build();
+    }
+    return;
+  }
+  cell(sel).classList.remove("on");
+  sel=i;cell(i).classList.add("on");
+}
+
+function hasAnyPair(){
+  var rem=[];
+  for(var i=0;i<alive.length;i++)if(alive[i])rem.push(i);
+  for(var a=0;a<rem.length;a++)for(var b=a+1;b<rem.length;b++){
+    if(board[rem[a]]===board[rem[b]]&&canLink(rem[a],rem[b]))return true;
+  }
+  return false;
+}
+
+function reshuffle(keepTime){
+  // 重排剩余（卡死时用）：把 alive 的图案随机换
+  if(!alive)return;
+  var rem=[];
+  for(var i=0;i<alive.length;i++)if(alive[i])rem.push(i);
+  var vals=rem.map(function(i){return board[i];});
+  for(var k=vals.length-1;k>0;k--){var j=Math.floor(Math.random()*(k+1));var t=vals[k];vals[k]=vals[j];vals[j]=t;}
+  for(var m=0;m<rem.length;m++)board[rem[m]]=vals[m];
+  for(var n=0;n<rem.length;n++){
+    var el=cell(rem[n]);
+    el.textContent=SYM[board[rem[n]]][0];
+    el.style.color=SYM[board[rem[n]]][1];
+    el.classList.remove("on");
+  }
+  sel=-1;
+  if(!keepTime)build();   // 按钮=整局重开
+}
+
+boardEl.addEventListener("click",function(e){
+  var t=e.target;
+  if(!t||!t.getAttribute||!t.getAttribute("data-i"))return;
+  pick(parseInt(t.getAttribute("data-i"),10));
+});
+reshuffleBtn.addEventListener("click",function(){build();if(window.SFX)window.SFX.click();});
+document.addEventListener("keydown",function(e){
+  if(e.key==="r"||e.key==="R")build();
+});
+build();
+})();
+</script>
+</body>
+</html>
