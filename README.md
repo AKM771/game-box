@@ -4,6 +4,8 @@
 
 在线玩：`https://akm771.github.io/game-box/`（GitHub Pages）
 
+界面三模式（电脑 / 平板 / 手机）：导航右侧一键切，自动按屏宽检测，存 localStorage；横竖屏自适应（横屏压头、竖屏适配刘海）。
+
 ## 本地跑
 
 双击 `docs/index.html` 就行（file:// 直开），或者：
@@ -64,6 +66,12 @@ python -m http.server 8000
 | run.html | 恐龙跑酷（空格跳、长按高跳、↓ 蹲、越来越快）
 | pinball.html | 弹球（双挡板弹珠台，金球 50 分 3 命）
 | fish.html | 大鱼吃小鱼（吃小长大，被大鱼咬掉命）
+| jigsaw.html | 图片拼图（程序生成图案，4/6/8 阶，常驻缩略图）
+| checkers.html | 黑白跳棋（跳吃连跳，变 ★王，AI/双人）
+| bowling.html | 保龄球（力度扫条，10 格 20 投，全中 +30）
+| duck.html | 打鸭子（3 轮 ×10 发，鸭子变向）
+| golf.html | 迷你高尔夫（5 球场拖拽蓄力）
+| mem2.html | 双人记忆对战（轮翻续走，12/16/20 张）
 | mdi_icons.txt | 首页卡片图标 path（Google MDI，Apache-2.0，来源 Templarian/MaterialDesign） |
 
 零依赖、零构建、零请求——每页自包含（内联样式脚本），推 GitHub Pages 即上线。

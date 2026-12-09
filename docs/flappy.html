@@ -14,6 +14,27 @@ h1{font-size:20px;margin:10px 0 6px}
 canvas{background:#9cdcF2;border:1px solid #d9d9dd;border-radius:10px;max-width:94vw;touch-action:none}
 .tip{color:#6b6b70;font-size:13px;margin-top:12px}
 </style>
+<style id="gamemode">
+/* 三模式 + 横竖屏（统一注入）：canvas 按比例缩、手机紧凑、横屏省头尾 */
+canvas{max-width:94vw;max-height:74vh}
+body.m-phone h1{font-size:18px;margin:6px 0 4px}
+body.m-phone .info{font-size:13.5px;margin:4px 0 8px}
+body.m-phone .tip{display:none}
+body.m-phone .top{padding:8px}
+body.m-phone .lv button,body.m-phone .mv button,body.m-phone #act button,body.m-phone #ctl button,body.m-phone button.act{padding:9px 16px;min-height:40px}
+body.m-tablet h1{font-size:19px}
+body.m-tablet .tip{font-size:12.5px}
+@media (orientation:landscape) and (max-height:560px){
+  body .top{padding:6px}
+  body h1{font-size:17px;margin:4px 0 2px}
+  body .info{margin:2px 0 6px;font-size:13px}
+  body .tip{display:none}
+  canvas{max-height:72vh}
+}
+@media (orientation:portrait){
+  body{padding-bottom:env(safe-area-inset-bottom)}
+}
+</style>
 </head>
 <body>
 <div class="top"><a href="index.html">← 小游戏合集</a></div>
@@ -164,5 +185,23 @@ document.addEventListener("keydown",function(e){
 loadBest();reset();loop();
 })();
 </script>
+<script id="gamemode-js">
+(function(){
+  "use strict";
+  var ALL=["computer","tablet","phone"];
+  function detect(){var w=window.innerWidth||1200;
+    return w>=1024?"computer":(w>=660?"tablet":"phone");}
+  function apply(){
+    var m=null;try{m=localStorage.getItem("gb_mode");}catch(e){}
+    if(ALL.indexOf(m)<0)m=detect();
+    var b=document.body;
+    for(var i=0;i<ALL.length;i++)b.classList.remove("m-"+ALL[i]);
+    b.classList.add("m-"+m);
+  }
+  apply();
+  window.addEventListener("resize",apply);
+  window.addEventListener("orientationchange",function(){setTimeout(apply,120);});
+})();
+</scr'+'ipt>
 </body>
 </html>

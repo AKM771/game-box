@@ -39,6 +39,12 @@ textarea{width:100%;min-height:130px;background:#0a1420;color:#c9e2ff;border:1px
 footer{border-top:1px solid rgba(255,255,255,.14);background:rgba(8,18,34,.72);padding:20px 0 30px;font-size:13.5px;color:#9fb0c4;margin-top:30px}
 
 </style>
+<style>
+body.m-phone .wrap{padding:0 12px}
+body.m-phone h1{font-size:19px}
+body.m-tablet .wrap{max-width:760px}
+body.m-computer .wrap{max-width:960px}
+</style>
 </head>
 <body>
 <div class="bgveil"></div>
@@ -56,6 +62,16 @@ footer{border-top:1px solid rgba(255,255,255,.14);background:rgba(8,18,34,.72);p
   <p class="lead">只存本机，不联网、不上传。改完刷新也在。</p>
 
   <div class="card">
+  <h3>界面模式</h3>
+  <p>按屏幕大小自动选（电脑 / 平板 / 手机）。手动点一下就锁定，想回自动就重开网页。</p>
+  <div class="modesw" id="modesw" style="margin-left:0;display:inline-flex;margin-top:8px">
+    <button data-m="computer">电脑</button>
+    <button data-m="tablet">平板</button>
+    <button data-m="phone">手机</button>
+  </div>
+  <div style="font-size:13px;color:#9fb0c4;margin-top:8px">当前：<b id="modecur">-</b></div>
+</div>
+<div class="card">
     <h2>声音</h2>
     <div class="row">
       <div><div class="lb">游戏音效</div><div class="sub">点击/得分/失败的轻提示音，WebAudio 合成，零素材</div></div>
@@ -147,6 +163,29 @@ footer{border-top:1px solid rgba(255,255,255,.14);background:rgba(8,18,34,.72);p
     set("gb_bg",true);applyBg();set("gb_pagemem",true);paintPage();
     try{localStorage.removeItem("gb_page");}catch(e){}
     this.textContent="已恢复 ✓";var self=this;setTimeout(function(){self.textContent="恢复默认";},1600);
+  });
+})();
+</script>
+<script>
+(function(){
+  var ALL=["computer","tablet","phone"];
+  function cur(){var m=null;try{m=localStorage.getItem("gb_mode");}catch(e){}
+    if(ALL.indexOf(m)<0){var w=innerWidth||1200;m=w>=1024?"computer":(w>=660?"tablet":"phone");}
+    return m;}
+  function paint(m){
+    document.body.className=document.body.className.replace(/m-(computer|tablet|phone)/g,"").trim()+" m-"+m;
+    var sw=document.getElementById("modesw");
+    if(sw){var bs=sw.querySelectorAll("button");
+      for(var i=0;i<bs.length;i++)bs[i].classList.toggle("on",bs[i].getAttribute("data-m")===m);}
+    var lab=document.getElementById("modecur");
+    if(lab)lab.textContent={computer:"电脑",tablet:"平板",phone:"手机"}[m];
+  }
+  var m=cur();paint(m);
+  var sw=document.getElementById("modesw");
+  if(sw)sw.addEventListener("click",function(e){
+    var b=e.target;if(!b.getAttribute||!b.getAttribute("data-m"))return;
+    m=b.getAttribute("data-m");try{localStorage.setItem("gb_mode",m);}catch(e2){}
+    paint(m);
   });
 })();
 </script>

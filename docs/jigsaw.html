@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>图片拼图 — 小游戏合集</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f5f6;color:#1b1b1e;font:16px/1.6 -apple-system,"Segoe UI",system-ui,"Microsoft YaHei",sans-serif;text-align:center}
+.top{padding:14px}
+.top a{color:#2f5596;text-decoration:none;font-size:14px}
+h1{font-size:20px;margin:10px 0 6px}
+.info{color:#55555c;font-size:14px;margin:6px 0 10px}
+.lv{margin-bottom:10px}
+.lv button{font:inherit;font-size:13px;padding:5px 14px;margin:0 2px;border:1px solid #c9c9ce;background:#fff;border-radius:6px;cursor:pointer}
+.lv button.on{background:#1b1b1e;color:#fff;border-color:#1b1b1e}
+#wrap{position:relative;display:inline-block}
+#board{display:grid;gap:3px;background:#1b1b1e;padding:3px;border-radius:8px;-webkit-user-select:none;user-select:none;touch-action:manipulation;max-width:96vw;overflow-x:auto}
+.tile{width:96px;height:96px;background-size:400% 400%;cursor:pointer;transition:transform .12s;position:relative;border-radius:4px}
+.tile.sel{outline:3px solid #1E88E5;outline-offset:-3px;z-index:2}
+.tile.hint{animation:hl .5s}
+@keyframes hl{50%{filter:brightness(1.6)}}
+#prev{position:absolute;right:-6px;top:-6px;transform:translate(100%,-100%);background:#fff;border:1px solid #d9d9dd;border-radius:8px;padding:5px;display:none;box-shadow:0 4px 14px rgba(0,0,0,.25);z-index:5}
+#prev canvas{border-radius:5px}
+.msg{min-height:24px;color:#2f5596;font-weight:600;margin:12px 0 4px}
+.tip{color:#6b6b70;font-size:13px;margin-top:6px}
+button.act{font:inherit;padding:7px 20px;border:1px solid #c9c9ce;background:#fff;border-radius:7px;cursor:pointer;margin-top:4px}
+</style>
+<style id="gamemode">
+/* 三模式 + 横竖屏（统一注入）：canvas 按比例缩、手机紧凑、横屏省头尾 */
+canvas{max-width:94vw;max-height:74vh}
+body.m-phone h1{font-size:18px;margin:6px 0 4px}
+body.m-phone .info{font-size:13.5px;margin:4px 0 8px}
+body.m-phone .tip{display:none}
+body.m-phone .top{padding:8px}
+body.m-phone .lv button,body.m-phone .mv button,body.m-phone #act button,body.m-phone #ctl button,body.m-phone button.act{padding:9px 16px;min-height:40px}
+body.m-tablet h1{font-size:19px}
+body.m-tablet .tip{font-size:12.5px}
+@media (orientation:landscape) and (max-height:560px){
+  body .top{padding:6px}
+  body h1{font-size:17px;margin:4px 0 2px}
+  body .info{margin:2px 0 6px;font-size:13px}
+  body .tip{display:none}
+  canvas{max-height:72vh}
+}
+@media (orientation:portrait){
+  body{padding-bottom:env(safe-area-inset-bottom)}
+}
+</style>
+</head>
+<body>
+<div class="top"><a href="index.html">← 小游戏合集</a></div>
+<h1>图片拼图</h1>
+<p class="info">步数 <b id="steps">0</b> · 最佳 <b id="best">--</b> · 图案 <b id="pat">1</b> 号</p>
+<div class="lv">
+  <button data-n="4" class="on">4×4</button>
+  <button data-n="6">6×6</button>
+  <button data-n="8">8×8</button>
+  <button id="newpat">换图案</button>
+</div>
+<div id="wrap">
+  <div id="board"></div>
+  <div id="prev"><canvas id="pc" width="96" height="96"></canvas><div style="font-size:12px;color:#555;padding-top:4px">原图</div></div>
+</div>
+<p class="msg" id="msg"></p>
+<button class="act" id="peek">按住看原图</button>
+<button class="act" id="resh">洗牌</button>
+<p class="tip">点两块相邻的（上下左右）互换位置 · 拼回原图就赢 · 右上角常驻缩略图</p>
+<script>
+(function(){
+"use strict";
+var N=4,pats=1,board=null,sel=-1,steps=0,over=false;
+var boardEl=document.getElementById("board"),prevBox=document.getElementById("prev"),pc=document.getElementById("pc");
+var stepsEl=document.getElementById("steps"),bestEl=document.getElementById("best"),patEl=document.getElementById("pat"),msgEl=document.getElementById("msg");
+var peekBtn=document.getElementById("peek"),reshBtn=document.getElementById("resh"),newpatBtn=document.getElementById("newpat");
+var lvEl=document.querySelector(".lv");
+var dataURL="";
+
+function bestKey(){return "jigsaw_best_"+N;}
+function loadBest(){var b=null;try{b=parseInt(localStorage.getItem(bestKey())||"",10);}catch(e){}bestEl.textContent=b||"--";}
+function saveBest(){
+  var b=null;try{b=parseInt(localStorage.getItem(bestKey())||"",10);}catch(e){}
+  if(!b||steps<b){try{localStorage.setItem(bestKey(),String(steps));}catch(e){}bestEl.textContent=steps;}
+}
+
+// 程序生成“图案”：色相扫掠 + 圆斑 + 条纹（确定性，按 pat 号变花样）
+function makePicture(pat){
+  var S=480;
+  var c=document.createElement("canvas");
+  c.width=S;c.height=S;
+  var g=c.getContext("2d");
+  var grd=g.createLinearGradient(0,0,S,S);
+  for(var i=0;i<=6;i++){
+    grd.addColorStop(i/6,"hsl("+((pat*47+i*55)%360)+",68%,"+(42+i*4)+"%)");
+  }
+  g.fillStyle=grd;g.fillRect(0,0,S,S);
+  g.globalAlpha=.5;
+  for(var k=0;k<9;k++){
+    var cx=((k*97+pat*53)%S),cy=((k*149+pat*31)%S),r=30+((k*37+pat*17)%70);
+    g.fillStyle="hsl("+((k*73+pat*29)%360)+",75%,"+(55+(k%3)*9)+"%)";
+    g.beginPath();g.arc(cx,cy,r,0,Math.PI*2);g.fill();
+  }
+  g.globalAlpha=.85;g.lineWidth=8;
+  for(var s=0;s<5;s++){
+    g.strokeStyle="rgba(255,255,255,.5)";
+    g.beginPath();
+    var y0=(pat*67+s*97)%S;
+    g.moveTo(0,y0);
+    g.quadraticCurveTo(S/2,(y0+s*80)%S,S,y0+40);
+    g.stroke();
+  }
+  g.globalAlpha=1;
+  return c.toDataURL();
+}
+
+function tileCSS(i){
+  var r=Math.floor(i/N),c2=i%N;
+  return "background-image:url("+dataURL+");background-size:"+(N*100)+"% "+(N*100)+"%;background-position:-"+(c2*100/(N-1||1))+"% -"+(r*100/(N-1||1))+"%";
+}
+
+function build(shuffle){
+  var arr=[];
+  for(var i=0;i<N*N;i++)arr.push(i);
+  if(shuffle){
+    for(var k=arr.length-1;k>0;k--){var j=Math.floor(Math.random()*(k+1));var t=arr[k];arr[k]=arr[j];arr[j]=t;}
+    // 洗出的顺序不能已经是完成态
+    var done=true;for(var m=0;m<arr.length;m++)if(arr[m]!==m){done=false;break;}
+    if(done){var t2=arr[0];arr[0]=arr[1];arr[1]=t2;}
+  }
+  board=arr;sel=-1;steps=0;over=false;
+  stepsEl.textContent="0";msgEl.textContent=shuffle?"打乱好了，点相邻两块换位":"已还原！点「洗牌」再来";
+  render();
+  loadBest();
+}
+function render(){
+  boardEl.style.gridTemplateColumns="repeat("+N+",minmax(0,1fr))";
+  boardEl.innerHTML="";
+  for(var i=0;i<N*N;i++){
+    var d=document.createElement("div");
+    d.className="tile"+(sel===i?" sel":"");
+    d.setAttribute("data-i",String(i));
+    d.setAttribute("style",tileCSS(board[i]));
+    boardEl.appendChild(d);
+  }
+}
+function adjacent(a,b){
+  var ar=Math.floor(a/N),ac=a%N,br=Math.floor(b/N),bc=b%N;
+  return Math.abs(ar-br)+Math.abs(ac-bc)===1;
+}
+function pick(i){
+  if(over)return;
+  if(sel<0){sel=i;render();if(window.SFX)window.SFX.click();return;}
+  if(sel===i){sel=-1;render();return;}
+  if(!adjacent(sel,i)){sel=i;render();if(window.SFX)window.SFX.bad();return;}
+  var t=board[sel];board[sel]=board[i];board[i]=t;
+  sel=-1;steps++;stepsEl.textContent=steps;
+  render();
+  if(window.SFX)window.SFX.pop();
+  var done=true;for(var m=0;m<board.length;m++)if(board[m]!==m){done=false;break;}
+  if(done){
+    over=true;saveBest();
+    msgEl.textContent="拼好了！"+steps+" 步"+(bestEl.textContent==String(steps)?"（新纪录）":"");
+    if(window.SFX)window.SFX.win();
+  }
+}
+boardEl.addEventListener("click",function(e){
+  var t=e.target;
+  if(!t||!t.getAttribute||!t.getAttribute("data-i"))return;
+  pick(parseInt(t.getAttribute("data-i"),10));
+});
+lvEl.addEventListener("click",function(e){
+  var b=e.target;
+  if(b&&b.getAttribute&&b.getAttribute("data-n")){
+    N=parseInt(b.getAttribute("data-n"),10);
+    for(var i=0;i<lvEl.children.length;i++){
+      var ch=lvEl.children[i];
+      if(ch.getAttribute&&ch.getAttribute("data-n"))ch.classList.toggle("on",ch===b);
+    }
+    dataURL=makePicture(pats);
+    pc.width=96;pc.height=96;
+    pc.getContext("2d").drawImage(picCache,0,0,96,96);
+    build(true);loadBest();
+    if(window.SFX)window.SFX.click();
+  }
+});
+var picCache=document.createElement("canvas");
+function setPattern(){
+  dataURL=makePicture(pats);
+  picCache.width=480;picCache.height=480;
+  var tmp=new Image();
+  tmp.onload=function(){picCache.getContext("2d").clearRect(0,0,480,480);picCache.getContext("2d").drawImage(tmp,0,0);pc.getContext("2d").drawImage(tmp,0,0,96,96);};
+  tmp.src=dataURL;
+  // 无 onload 的兜底（dataURL 同步可用）
+  try{pc.getContext("2d").drawImage(tmp,0,0,96,96);}catch(e){}
+  patEl.textContent=String(pats);
+}
+newpatBtn.addEventListener("click",function(){
+  pats=pats%9+1;
+  setPattern();
+  build(true);
+  if(window.SFX)window.SFX.coin();
+});
+reshBtn.addEventListener("click",function(){build(true);if(window.SFX)window.SFX.click();});
+peekBtn.addEventListener("mousedown",function(){prevBox.style.display="block";});
+peekBtn.addEventListener("mouseup",function(){prevBox.style.display="none";});
+peekBtn.addEventListener("mouseleave",function(){prevBox.style.display="none";});
+peekBtn.addEventListener("touchstart",function(){prevBox.style.display="block";},{passive:true});
+peekBtn.addEventListener("touchend",function(){prevBox.style.display="none";});
+document.addEventListener("keydown",function(e){
+  if(e.key==="r"||e.key==="R")build(true);
+  if(e.key==="p"||e.key==="P")prevBox.style.display="block";
+  if(e.key==="P"||e.key===" ")if(false){}
+});
+document.addEventListener("keyup",function(e){
+  if(e.key==="p"||e.key==="P")prevBox.style.display="none";
+});
+setPattern();
+build(true);
+loadBest();
+})();
+</script>
+<script id="gamemode-js">
+(function(){
+  "use strict";
+  var ALL=["computer","tablet","phone"];
+  function detect(){var w=window.innerWidth||1200;
+    return w>=1024?"computer":(w>=660?"tablet":"phone");}
+  function apply(){
+    var m=null;try{m=localStorage.getItem("gb_mode");}catch(e){}
+    if(ALL.indexOf(m)<0)m=detect();
+    var b=document.body;
+    for(var i=0;i<ALL.length;i++)b.classList.remove("m-"+ALL[i]);
+    b.classList.add("m-"+m);
+  }
+  apply();
+  window.addEventListener("resize",apply);
+  window.addEventListener("orientationchange",function(){setTimeout(apply,120);});
+})();
+</scr'+'ipt>
+</body>
+</html>

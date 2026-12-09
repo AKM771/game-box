@@ -38,6 +38,34 @@ footer{border-top:1px solid rgba(255,255,255,.14);background:rgba(8,18,34,.72);p
 .hero h1{color:#fff}
 .hero p{color:#cdd9ea}
 .pagehint{font-size:13.5px;color:#9fb0c4;margin:4px 0 16px}
+/* ---- 三模式（电脑/平板/手机）+ 横竖屏自适应 ---- */
+.modesw{margin-left:auto;display:inline-flex;gap:4px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:99px;padding:3px}
+.modesw button{font:inherit;font-size:13px;padding:5px 12px;border:0;border-radius:99px;background:transparent;color:#cdd9ea;cursor:pointer;min-height:30px}
+.modesw button.on{background:#79b8ff;color:#08131f;font-weight:650}
+body.m-computer .grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+body.m-tablet .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+body.m-tablet .card{padding:14px}
+body.m-tablet .card p{min-height:40px;font-size:13px}
+body.m-phone .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+body.m-phone .card{padding:12px;border-radius:10px}
+body.m-phone .card p{min-height:0;font-size:12.5px;line-height:1.55;margin-bottom:8px}
+body.m-phone .card .go{display:none}
+body.m-phone .hero{padding:22px 0 16px}
+body.m-phone .hero h1{font-size:22px}
+body.m-phone .hero p{font-size:14.5px}
+body.m-phone .navtabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:8px;scrollbar-width:none}
+body.m-phone .navtabs::-webkit-scrollbar{display:none}
+body.m-phone .navtabs a{white-space:nowrap;flex:0 0 auto;padding:9px 14px}
+body.m-phone .modesw{margin-left:0}
+body.m-phone .wrap{padding:0 12px}
+body.m-phone .pagehint{font-size:12.5px}
+/* 横屏（手机横拿）：压头减距，尽量多露卡 */
+@media (orientation:landscape) and (max-height:560px){
+  body .hero{padding:14px 0 10px}
+  body .hero h1{font-size:20px}
+  body .hd{padding:9px 0}
+  footer{padding:14px 0 18px}
+}
 </style>
 </head>
 <body>
@@ -50,10 +78,15 @@ footer{border-top:1px solid rgba(255,255,255,.14);background:rgba(8,18,34,.72);p
   <a href="index.html?p=4" data-p="4">游戏 4</a>
   <a href="settings.html">设置</a>
   <a href="debug.html">调试</a>
+  <span class="modesw" id="modesw" title="界面模式（电脑/平板/手机，自动记忆）">
+    <button data-m="computer" title="电脑：宽屏多列">电脑</button>
+    <button data-m="tablet" title="平板：三列中号">平板</button>
+    <button data-m="phone" title="手机：两列紧凑">手机</button>
+  </span>
 </nav>
 <main class="wrap">
   <section class="hero">
-    <h1>四十六个小游戏，打开就能玩。</h1>
+    <h1>五十二个小游戏，打开就能玩。</h1>
     <p>纯网页，不用安装不用注册，双击就能开。手机浏览器也能玩（滑屏操作）。分数存本机，刷新不丢。</p>
   </section>
   <div class="grid" data-p="1">
@@ -340,6 +373,43 @@ footer{border-top:1px solid rgba(255,255,255,.14);background:rgba(8,18,34,.72);p
       <p>黄鱼归你开，吃比自己小的长大、躲大鱼；被咬掉一命，体长和分数都记本机。</p>
       <span class="go">开玩</span>
     </a>
+  
+    <a class="card" href="jigsaw.html">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M10,14.29L6.5,19H17.46L14.75,15.46L12.78,17.8L10,14.29M5,21V7H18.96V21H5M12,2.4L14.61,5.03H9.37L12,2.4M5,5.03C4.5,5.03 4,5.22 3.61,5.61C3.2,6 3,6.46 3,7V21C3,21.5 3.2,22 3.61,22.39C4,22.8 4.5,23 5,23H18.96C19.5,23 19.96,22.8 20.37,22.39C20.77,22 21,21.5 21,21V7C21,6.46 20.77,6 20.37,5.61C19.96,5.22 19.5,5.03 18.96,5.03H16L12,1L7.96,5.03H5Z"/></svg>
+      <h3>图片拼图</h3>
+      <p>程序生成图案切 4×4/6×6/8×8，点相邻两块互换拼回原图；9 套图案、常驻缩略图、按住看原图。</p>
+      <span class="go">开玩</span>
+    </a>
+    <a class="card" href="checkers.html">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M2 2V22H22V2H2M20 12H16V16H20V20H16V16H12V20H8V16H4V12H8V8H4V4H8V8H12V4H16V8H20V12M16 8V12H12V8H16M12 12V16H8V12H12Z"/></svg>
+      <h3>黑白跳棋</h3>
+      <p>斜走一步、隔子跳吃还能连跳，到对面底线变 ★王；对战电脑或双人，吃光即胜。</p>
+      <span class="go">开玩</span>
+    </a>
+    <a class="card" href="bowling.html">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M12,2A10,10 0 0,1 22,12A10,10 0 0,1 12,22A10,10 0 0,1 2,12A10,10 0 0,1 12,2M12.5,11A1.5,1.5 0 0,0 11,12.5A1.5,1.5 0 0,0 12.5,14A1.5,1.5 0 0,0 14,12.5A1.5,1.5 0 0,0 12.5,11M12,5A2,2 0 0,0 10,7A2,2 0 0,0 12,9A2,2 0 0,0 14,7A2,2 0 0,0 12,5M5.93,8.5C5.38,9.45 5.71,10.67 6.66,11.22C7.62,11.78 8.84,11.45 9.4,10.5C9.95,9.53 9.62,8.31 8.66,7.76C7.71,7.21 6.5,7.53 5.93,8.5Z"/></svg>
+      <h3>保龄球</h3>
+      <p>力度条自动扫、方向微调，10 格 20 投，全中 +30；球拐着撞瓶，倒瓶会滑。</p>
+      <span class="go">开玩</span>
+    </a>
+    <a class="card" href="duck.html">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M8.5,5A1.5,1.5 0 0,0 7,6.5A1.5,1.5 0 0,0 8.5,8A1.5,1.5 0 0,0 10,6.5A1.5,1.5 0 0,0 8.5,5M10,2A5,5 0 0,1 15,7C15,8.7 14.15,10.2 12.86,11.1C14.44,11.25 16.22,11.61 18,12.5C21,14 22,12 22,12C22,12 21,21 15,21H9C9,21 4,21 4,16C4,13 7,12 6,10C2,10 2,6.5 2,6.5C3,7 4.24,7 5,6.65C5.19,4.05 7.36,2 10,2Z"/></svg>
+      <h3>打鸭子</h3>
+      <p>3 轮 ×10 发，鸭子越飞越狡猾会变向；移动准星点射，命中率一起算。</p>
+      <span class="go">开玩</span>
+    </a>
+    <a class="card" href="golf.html">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M19.5,18A1.5,1.5 0 0,1 21,19.5A1.5,1.5 0 0,1 19.5,21A1.5,1.5 0 0,1 18,19.5A1.5,1.5 0 0,1 19.5,18M17,5.92L11,9V18.03C13.84,18.19 16,19 16,20C16,21.1 13.31,22 10,22C6.69,22 4,21.1 4,20C4,19.26 5.21,18.62 7,18.27V20H9V2L17,5.92Z"/></svg>
+      <h3>迷你高尔夫</h3>
+      <p>5 个球场（直球/隔板/口字/障碍林/风车口），拖拽瞄准蓄力击球，进洞看总杆。</p>
+      <span class="go">开玩</span>
+    </a>
+    <a class="card" href="mem2.html">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M16 17V19H2V17S2 13 9 13 16 17 16 17M12.5 7.5A3.5 3.5 0 1 0 9 11A3.5 3.5 0 0 0 12.5 7.5M15.94 13A5.32 5.32 0 0 1 18 17V19H22V17S22 13.37 15.94 13M15 4A3.39 3.39 0 0 0 13.07 4.59A5 5 0 0 1 13.07 10.41A3.39 3.39 0 0 0 15 11A3.5 3.5 0 0 0 15 4Z"/></svg>
+      <h3>双人记忆对战</h3>
+      <p>两人一块屏轮着翻牌，对到一对续走、翻错换人；12/16/20 张三档，分多的赢。</p>
+      <span class="go">开玩</span>
+    </a>
   </div>
   <p class="pagehint" id="pagehint"></p>
 </main>
@@ -368,6 +438,49 @@ footer{border-top:1px solid rgba(255,255,255,.14);background:rgba(8,18,34,.72);p
   }
   apply();
   window.addEventListener('hashchange', apply);
+})();
+</script>
+<script>
+(function(){
+  "use strict";
+  var ALL=["computer","tablet","phone"];
+  function detect(){
+    var w=window.innerWidth||1200;
+    if(w>=1024)return "computer";
+    if(w>=660)return "tablet";
+    return "phone";
+  }
+  function get(){
+    var m=null;
+    try{m=localStorage.getItem("gb_mode");}catch(e){}
+    return ALL.indexOf(m)>=0?m:detect();   // 没存过/存坏 → 自动检测
+  }
+  function apply(m,silent){
+    try{localStorage.setItem("gb_mode",m);}catch(e){}
+    var b=document.body;
+    for(var i=0;i<ALL.length;i++)b.classList.remove("m-"+ALL[i]);
+    b.classList.add("m-"+m);
+    var sw=document.getElementById("modesw");
+    if(sw){
+      var bs=sw.querySelectorAll("button");
+      for(var k=0;k<bs.length;k++)bs[k].classList.toggle("on",bs[k].getAttribute("data-m")===m);
+    }
+    if(!silent&&window.SFX)window.SFX.click();
+  }
+  var cur=get();
+  apply(cur,true);
+  var sw=document.getElementById("modesw");
+  if(sw)sw.addEventListener("click",function(e){
+    var b=e.target;
+    if(!b.getAttribute||!b.getAttribute("data-m"))return;
+    apply(b.getAttribute("data-m"));
+  });
+  // 自动跟随窗口变化（仅当用户没手动锁过模式）
+  window.addEventListener("resize",function(){
+    var saved=null;
+    try{saved=localStorage.getItem("gb_mode");}catch(e){}
+    if(saved!=="computer"&&saved!=="tablet"&&saved!=="phone")apply(detect(),true);
+  });
 })();
 </script>
 </body>

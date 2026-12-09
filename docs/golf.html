@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>迷你高尔夫 — 小游戏合集</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f5f6;color:#1b1b1e;font:16px/1.6 -apple-system,"Segoe UI",system-ui,"Microsoft YaHei",sans-serif;text-align:center}
+.top{padding:14px}
+.top a{color:#2f5596;text-decoration:none;font-size:14px}
+h1{font-size:20px;margin:10px 0 6px}
+.info{color:#55555c;font-size:14px;margin:6px 0 14px}
+canvas{background:#43A047;border:1px solid #d9d9dd;border-radius:10px;max-width:94vw;touch-action:none}
+.msg{min-height:24px;color:#2f5596;font-weight:600;margin:12px 0 4px}
+.tip{color:#6b6b70;font-size:13px;margin-top:6px}
+#ctl{margin-top:6px}
+#ctl button{font:inherit;padding:7px 18px;margin:0 3px;border:1px solid #c9c9ce;background:#fff;border-radius:7px;cursor:pointer}
+</style>
+<style id="gamemode">
+/* 三模式 + 横竖屏（统一注入）：canvas 按比例缩、手机紧凑、横屏省头尾 */
+canvas{max-width:94vw;max-height:74vh}
+body.m-phone h1{font-size:18px;margin:6px 0 4px}
+body.m-phone .info{font-size:13.5px;margin:4px 0 8px}
+body.m-phone .tip{display:none}
+body.m-phone .top{padding:8px}
+body.m-phone .lv button,body.m-phone .mv button,body.m-phone #act button,body.m-phone #ctl button,body.m-phone button.act{padding:9px 16px;min-height:40px}
+body.m-tablet h1{font-size:19px}
+body.m-tablet .tip{font-size:12.5px}
+@media (orientation:landscape) and (max-height:560px){
+  body .top{padding:6px}
+  body h1{font-size:17px;margin:4px 0 2px}
+  body .info{margin:2px 0 6px;font-size:13px}
+  body .tip{display:none}
+  canvas{max-height:72vh}
+}
+@media (orientation:portrait){
+  body{padding-bottom:env(safe-area-inset-bottom)}
+}
+</style>
+</head>
+<body>
+<div class="top"><a href="index.html">← 小游戏合集</a></div>
+<h1>迷你高尔夫</h1>
+<p class="info">洞 <b id="hole">1</b>/5 · 本洞 <b id="stroke">0</b> 杆 · 总杆 <b id="total">0</b> · 最佳 <b id="best">--</b></p>
+<canvas id="cv" width="560" height="420"></canvas>
+<div id="ctl">
+  <button id="prev">上一洞</button>
+  <button id="reset">重开本洞</button>
+  <button id="next">下一洞</button>
+</div>
+<p class="msg" id="msg">按住拖动瞄准蓄力，松手击球</p>
+<p class="tip">红点=球 · 拖出来一条线=力度和方向 · 球进洞或停稳才能再打 · 5 洞打完算总杆</p>
+<script>
+(function(){
+"use strict";
+var W=560,H=420,BALL_R=7;
+var cv=document.getElementById("cv"),ctx=cv.getContext("2d");
+var holeEl=document.getElementById("hole"),strEl=document.getElementById("stroke"),totEl=document.getElementById("total"),
+    bestEl=document.getElementById("best"),msgEl=document.getElementById("msg");
+var HOLES=[
+  {name:"直球",ball:[70,210],hole:[490,210],walls:[[280,0,16,170],[280,250,16,170]]},
+  {name:"隔板",ball:[70,70],hole:[490,350],walls:[[180,0,16,300],[360,120,16,300]]},
+  {name:"口字",ball:[280,60],hole:[280,360],walls:[[120,110,320,16],[120,294,320,16]]},
+  {name:"障碍林",ball:[60,210],hole:[500,210],walls:[[200,40,16,140],[200,240,16,140],[340,40,16,140],[340,240,16,140]]},
+  {name:"风车口",ball:[70,350],hole:[490,70],walls:[[250,0,16,170],[250,250,16,170],[140,190,120,16],[310,190,110,16]]}
+];
+var hi=0,ball=null,aiming=false,aimFrom=null,stroke=0,total=0,sunk=false,restTimer=0,settled=false;
+var bestTotal=0;
+var OB_W=8,OB_H=[0,0,W,H];
+
+function loadBest(){try{bestTotal=parseInt(localStorage.getItem("golf_best")||"0",10)||0;}catch(e){bestTotal=0;}bestEl.textContent=bestTotal||"--";}
+function saveBest(){if(!bestTotal||total<bestTotal){bestTotal=total;bestEl.textContent=total;try{localStorage.setItem("golf_best",String(total));}catch(e){}}}
+function H_(){return HOLES[hi];}
+function loadHole(i){
+  hi=Math.max(0,Math.min(HOLES.length-1,i));
+  var h=H_();
+  ball={x:h.ball[0],y:h.ball[1],vx:0,vy:0};
+  stroke=0;sunk=false;aiming=false;settled=false;
+  holeEl.textContent=String(hi+1);strEl.textContent="0";totEl.textContent=String(total);
+  msgEl.textContent="第 "+(hi+1)+" 洞「"+h.name+"」· 按住拖动瞄准";
+  draw();
+}
+function bounds(){
+  return {l:OB_W+BALL_R,t:OB_W+BALL_R,r:W-OB_W-BALL_R,b:H-OB_H[0]-OB_W-BALL_R};
+}
+function clampBall(){
+  var b=bounds();
+  if(ball.x<b.l){ball.x=b.l;ball.vx=-Math.abs(ball.vx)*0.6;}
+  if(ball.x>b.r){ball.x=b.r;ball.vx=-Math.abs(ball.vx)*0.6;}
+  if(ball.y<b.t){ball.y=b.t;ball.vy=-Math.abs(ball.vy)*0.6;}
+  if(ball.y>b.b){ball.y=b.b;ball.vy=-Math.abs(ball.vy)*0.6;}
+}
+function hitWall(){
+  var ws=H_().walls;
+  for(var i=0;i<ws.length;i++){
+    var w=ws[i];
+    var cx=Math.max(w[0],Math.min(ball.x,w[0]+w[2]));
+    var cy=Math.max(w[1],Math.min(ball.y,w[1]+w[3]));
+    var dx=ball.x-cx,dy=ball.y-cy;
+    var d2=dx*dx+dy*dy;
+    if(d2<BALL_R*BALL_R&&d2>0.001){
+      var d=Math.sqrt(d2),nx=dx/d,ny=dy/d;
+      ball.x=cx+nx*BALL_R;ball.y=cy+ny*BALL_R;
+      var dot=ball.vx*nx+ball.vy*ny;
+      ball.vx-=2*dot*nx*0.82;
+      ball.vy-=2*dot*ny*0.82;
+      ball.vx*=0.92;ball.vy*=0.92;
+      if(window.SFX)window.SFX.click();
+      return true;
+    }
+  }
+  return false;
+}
+function step(){
+  if(!ball)return;
+  var sp=Math.hypot(ball.vx,ball.vy);
+  if(sunk)return;
+  if(sp<0.04){ball.vx=0;ball.vy=0;}
+  else{
+    ball.x+=ball.vx;ball.y+=ball.vy;
+    ball.vx*=0.985;ball.vy*=0.985;
+    clampBall();hitWall();
+    if(Math.hypot(ball.vx,ball.vy)>0.35)restTimer=0;
+    else restTimer++;
+    if(restTimer>60){settled=true;restTimer=0;msgEl.textContent="球停了 · 再拖一杆";}
+  }
+  var h=H_();
+  var dx=ball.x-h.hole[0],dy=ball.y-h.hole[1];
+  if(dx*dx+dy*dy<11*11&&sp<4.6){
+    sunk=true;
+    total+=stroke;
+    totEl.textContent=String(total);
+    if(hi>=HOLES.length-1){
+      saveBest();
+      msgEl.textContent="5 洞打完！总杆 "+total+" 杆"+(total<=bestTotal?"（新纪录）":"")+" · 点「重开」再来";
+      if(window.SFX)window.SFX.win();
+    }else{
+      msgEl.textContent="进洞！"+stroke+" 杆 · 下一洞在 1.2 秒后…";
+      if(window.SFX)window.SFX.coin();
+      setTimeout(function(){if(sunk&&hi<HOLES.length-1)loadHole(hi+1);},1200);
+    }
+    draw();
+  }
+}
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  var h=H_();
+  // 场地
+  ctx.fillStyle="#43A047";ctx.fillRect(0,0,W,H);
+  // 草皮条纹
+  ctx.fillStyle="rgba(0,0,0,.05)";
+  for(var y=0;y<H;y+=44)ctx.fillRect(0,y,W,22);
+  // 边框
+  ctx.strokeStyle="#2E7D32";ctx.lineWidth=OB_W;
+  ctx.strokeRect(OB_W/2,OB_W/2,W-OB_W,H-OB_W);
+  // 墙
+  for(var i=0;i<h.walls.length;i++){
+    var w=h.walls[i];
+    ctx.fillStyle="#8D6E63";
+    ctx.fillRect(w[0],w[1],w[2],w[3]);
+    ctx.fillStyle="#A1887F";
+    ctx.fillRect(w[0],w[1],w[2],6);
+  }
+  // 球洞
+  ctx.fillStyle="#1b1b1e";
+  ctx.beginPath();ctx.arc(h.hole[0],h.hole[1],11,0,Math.PI*2);ctx.fill();
+  // 旗
+  ctx.strokeStyle="#fff";ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(h.hole[0],h.hole[1]);ctx.lineTo(h.hole[0],h.hole[1]-40);ctx.stroke();
+  ctx.fillStyle="#E53935";
+  ctx.beginPath();ctx.moveTo(h.hole[0]+1,h.hole[1]-40);ctx.lineTo(h.hole[0]+26,h.hole[1]-33);ctx.lineTo(h.hole[0]+1,h.hole[1]-26);ctx.closePath();ctx.fill();
+  // 球
+  if(ball){
+    ctx.fillStyle="#fff";
+    ctx.beginPath();ctx.arc(ball.x,ball.y,BALL_R,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle="rgba(0,0,0,.3)";ctx.lineWidth=1.5;ctx.stroke();
+    // 洞名标记
+    ctx.fillStyle="rgba(255,255,255,.75)";ctx.font="13px sans-serif";ctx.textAlign="left";
+    ctx.fillText((hi+1)+"/"+HOLES.length+" "+h.name,14,24);
+  }
+  if(aiming&&aimFrom&&ball){
+    var dx=aimFrom.x-ball.x,dy=aimFrom.y-ball.y;
+    ctx.strokeStyle="rgba(255,255,255,.9)";ctx.lineWidth=3;ctx.setLineDash([7,6]);
+    ctx.beginPath();ctx.moveTo(ball.x,ball.y);ctx.lineTo(ball.x+dx*1.4,ball.y+dy*1.4);ctx.stroke();
+    ctx.setLineDash([]);
+    var pw=Math.min(1,Math.hypot(dx,dy)/120);
+    ctx.fillStyle="rgba(0,0,0,.4)";ctx.fillRect(14,H-34,140,20);
+    ctx.fillStyle=pw>0.8?"#E53935":(pw>0.5?"#FB8C00":"#43A047");
+    ctx.fillRect(16,H-32,136*pw,16);
+    ctx.fillStyle="#fff";ctx.font="12px sans-serif";ctx.fillText("力度",20,H-20);
+  }
+}
+function toCanvas(e){
+  var rect=cv.getBoundingClientRect();
+  var t=(e.touches&&e.touches[0])||e;
+  return {x:(t.clientX-rect.left)/rect.width*W,y:(t.clientY-rect.top)/rect.height*H};
+}
+function press(e){
+  if(!ball||sunk)return;
+  var sp=Math.hypot(ball.vx,ball.vy);
+  if(sp>0.4)return;
+  aiming=true;aimFrom=toCanvas(e);
+}
+function move(e){
+  if(!aiming)return;
+  aimFrom=toCanvas(e);
+  draw();
+}
+function release(){
+  if(!aiming)return;
+  aiming=false;
+  if(!aimFrom||!ball){return;}
+  var dx=aimFrom.x-ball.x,dy=aimFrom.y-ball.y;
+  var d=Math.hypot(dx,dy);
+  if(d<8){draw();return;}
+  var pw=Math.min(1,d/120);
+  var sp=4+pw*11;
+  ball.vx=dx/d*sp;ball.vy=dy/d*sp;
+  stroke++;strEl.textContent=String(stroke);
+  settled=false;restTimer=0;
+  msgEl.textContent="";
+  if(window.SFX)window.SFX.drop();
+  draw();
+}
+cv.addEventListener("mousedown",function(e){press(e);});
+cv.addEventListener("mousemove",function(e){move(e);});
+cv.addEventListener("mouseup",function(){release();});
+cv.addEventListener("touchstart",function(e){press(e);e.preventDefault();},{passive:false});
+cv.addEventListener("touchmove",function(e){move(e);e.preventDefault();},{passive:false});
+cv.addEventListener("touchend",function(e){release();e.preventDefault();},{passive:false});
+document.getElementById("prev").addEventListener("click",function(){loadHole(hi-1);if(window.SFX)window.SFX.click();});
+document.getElementById("next").addEventListener("click",function(){loadHole(hi+1);if(window.SFX)window.SFX.click();});
+document.getElementById("reset").addEventListener("click",function(){
+  if(hi===0){total=0;totEl.textContent="0";}
+  loadHole(hi);if(window.SFX)window.SFX.click();
+});
+document.addEventListener("keydown",function(e){
+  if(e.key==="r"||e.key==="R"){loadHole(hi);}
+});
+function loop(){step();draw();requestAnimationFrame(loop);}
+loadBest();loadHole(0);loop();
+})();
+</script>
+<script id="gamemode-js">
+(function(){
+  "use strict";
+  var ALL=["computer","tablet","phone"];
+  function detect(){var w=window.innerWidth||1200;
+    return w>=1024?"computer":(w>=660?"tablet":"phone");}
+  function apply(){
+    var m=null;try{m=localStorage.getItem("gb_mode");}catch(e){}
+    if(ALL.indexOf(m)<0)m=detect();
+    var b=document.body;
+    for(var i=0;i<ALL.length;i++)b.classList.remove("m-"+ALL[i]);
+    b.classList.add("m-"+m);
+  }
+  apply();
+  window.addEventListener("resize",apply);
+  window.addEventListener("orientationchange",function(){setTimeout(apply,120);});
+})();
+</scr'+'ipt>
+</body>
+</html>

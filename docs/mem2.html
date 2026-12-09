@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>双人记忆对战 — 小游戏合集</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f5f6;color:#1b1b1e;font:16px/1.6 -apple-system,"Segoe UI",system-ui,"Microsoft YaHei",sans-serif;text-align:center}
+.top{padding:14px}
+.top a{color:#2f5596;text-decoration:none;font-size:14px}
+h1{font-size:20px;margin:10px 0 6px}
+.info{color:#55555c;font-size:14px;margin:6px 0 12px}
+#turnbar{display:flex;justify-content:center;gap:16px;margin-bottom:10px;font-size:15px}
+#turnbar span{padding:5px 16px;border-radius:99px;border:1px solid #d9d9dd;background:#fff}
+#turnbar span.on{background:#1b1b1e;color:#fff;border-color:#1b1b1e;font-weight:650}
+#board{display:inline-grid;gap:8px;background:#c9c9ce;padding:8px;border-radius:10px;-webkit-user-select:none;user-select:none;touch-action:manipulation;max-width:96vw;overflow-x:auto}
+.mc{width:78px;height:78px;background:#2f5596;border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:30px;color:transparent;transition:transform .18s,background .18s;user-select:none}
+.mc.open{background:#fff;color:#1b1b1e;transform:rotateY(360deg)}
+.mc.done{background:#E8F5E9;opacity:.55;pointer-events:none;color:#1b1b1e}
+.msg{min-height:24px;color:#2f5596;font-weight:600;margin:12px 0 4px}
+.tip{color:#6b6b70;font-size:13px;margin-top:6px}
+button.act{font:inherit;padding:7px 20px;border:1px solid #c9c9ce;background:#fff;border-radius:7px;cursor:pointer;margin-top:4px}
+</style>
+<style id="gamemode">
+/* 三模式 + 横竖屏（统一注入）：canvas 按比例缩、手机紧凑、横屏省头尾 */
+canvas{max-width:94vw;max-height:74vh}
+body.m-phone h1{font-size:18px;margin:6px 0 4px}
+body.m-phone .info{font-size:13.5px;margin:4px 0 8px}
+body.m-phone .tip{display:none}
+body.m-phone .top{padding:8px}
+body.m-phone .lv button,body.m-phone .mv button,body.m-phone #act button,body.m-phone #ctl button,body.m-phone button.act{padding:9px 16px;min-height:40px}
+body.m-tablet h1{font-size:19px}
+body.m-tablet .tip{font-size:12.5px}
+@media (orientation:landscape) and (max-height:560px){
+  body .top{padding:6px}
+  body h1{font-size:17px;margin:4px 0 2px}
+  body .info{margin:2px 0 6px;font-size:13px}
+  body .tip{display:none}
+  canvas{max-height:72vh}
+}
+@media (orientation:portrait){
+  body{padding-bottom:env(safe-area-inset-bottom)}
+}
+</style>
+</head>
+<body>
+<div class="top"><a href="index.html">← 小游戏合集</a></div>
+<h1>双人记忆对战</h1>
+<div id="turnbar">
+  <span id="p1" class="on">玩家 1 · 0 分</span>
+  <span id="p2">玩家 2 · 0 分</span>
+</div>
+<p class="info">对到一对得 1 分并续走 · 配错换手 · 对完算总</p>
+<div id="board"></div>
+<p class="msg" id="msg">玩家 1 先翻</p>
+<button class="act" id="reset">重开</button>
+<p class="tip">两人共用一块屏轮流翻牌 · 翻到一样的继续走，翻错翻回去换人 · 分多的赢（摸鱼）</p>
+<script>
+(function(){
+"use strict";
+var SYM=[["♠","♠"],["♥","♥"],["♣","♣"],["♦","♦"],["★","★"],["●","●"],["▲","▲"],["■","■"],
+         ["☀","☀"],["☁","☁"],["☂","☂"],["✈","✈"],["✿","✿"],["✂","✂"],["♪","♪"],["⚑","⚑"],["☕","☕"],["⏰","⏰"]];
+var boardEl=document.getElementById("board");
+var p1El=document.getElementById("p1"),p2El=document.getElementById("p2"),msgEl=document.getElementById("msg");
+var size=12,tiles=[],open=[],turn=1,sc=[0,0],lock=false,matched=0,over=false;
+
+function bestKey(){return "mem2_best";}
+function record(win,sc0){
+  try{
+    var b=parseInt(localStorage.getItem(bestKey())||"0",10)||0;
+    if(sc0>b)localStorage.setItem(bestKey(),String(sc0));
+  }catch(e){}
+}
+function loadBest(){try{return parseInt(localStorage.getItem(bestKey())||"0",10)||0;}catch(e){return 0;}}
+
+function build(n){
+  size=n||size;
+  var pairs=size/2;
+  var arr=[];
+  for(var i=0;i<pairs;i++)arr.push(SYM[i%SYM.length][0],SYM[i%SYM.length][0]);
+  for(var k=arr.length-1;k>0;k--){var j=Math.floor(Math.random()*(k+1));var t=arr[k];arr[k]=arr[j];arr[j]=t;}
+  tiles=arr;open=[];turn=1;sc=[0,0];matched=0;lock=false;over=false;
+  boardEl.style.gridTemplateColumns="repeat("+(size>=16?8:6)+",minmax(0,1fr))";
+  boardEl.innerHTML="";
+  for(var m=0;m<size;m++){
+    var d=document.createElement("div");
+    d.className="mc";
+    d.textContent="牌";
+    d.setAttribute("data-i",String(m));
+    boardEl.appendChild(d);
+  }
+  upd();
+  msgEl.textContent="玩家 1 先翻（"+pairs+" 对）· 最高单人 "+loadBest()+" 分";
+}
+function upd(){
+  p1El.textContent="玩家 1 · "+sc[0]+" 分";
+  p2El.textContent="玩家 2 · "+sc[1]+" 分";
+  p1El.classList.toggle("on",turn===1);
+  p2El.classList.toggle("on",turn===2);
+}
+function flip(i){
+  if(over||lock)return;
+  var el=boardEl.children[i];
+  if(!el||el.classList.contains("open")||el.classList.contains("done"))return;
+  if(window.SFX)window.SFX.click();
+  el.classList.add("open");
+  el.textContent=tiles[i];
+  open.push(i);
+  if(open.length<2)return;
+  lock=true;
+  var a=open[0],b=open[1];
+  open=[];
+  if(tiles[a]===tiles[b]){
+    if(window.SFX)window.SFX.coin();
+    sc[turn-1]++;
+    matched++;
+    upd();
+    setTimeout(function(){
+      boardEl.children[a].classList.remove("open");
+      boardEl.children[b].classList.remove("open");
+      boardEl.children[a].classList.add("done");
+      boardEl.children[b].classList.add("done");
+      lock=false;
+      msgEl.textContent="对上了！玩家 "+turn+" 续走";
+      if(matched>=size/2)finish();
+    },380);
+  }else{
+    if(window.SFX)window.SFX.bad();
+    lock=true;
+    setTimeout(function(){
+      boardEl.children[a].classList.remove("open");
+      boardEl.children[b].classList.remove("open");
+      boardEl.children[a].textContent="牌";
+      boardEl.children[b].textContent="牌";
+      turn=turn===1?2:1;
+      upd();
+      lock=false;
+      msgEl.textContent="没对上 · 换玩家 "+turn;
+    },720);
+  }
+}
+function finish(){
+  over=true;
+  if(sc[0]===sc[1])msgEl.textContent="平局！双方 "+sc[0]+" 分 · 点「重开」";
+  else{
+    var w=sc[0]>sc[1]?1:2;
+    record(w,Math.max(sc[0],sc[1]));
+    msgEl.textContent="玩家 "+w+" 获胜！"+sc[0]+" : "+sc[1]+" · 点「重开」";
+    if(window.SFX)window.SFX.win();
+  }
+}
+boardEl.addEventListener("click",function(e){
+  var t=e.target;
+  if(!t||!t.getAttribute||!t.getAttribute("data-i"))return;
+  flip(parseInt(t.getAttribute("data-i"),10));
+});
+boardEl.addEventListener("touchstart",function(e){
+  var t=e.target;
+  if(t&&t.getAttribute&&t.getAttribute("data-i")){
+    flip(parseInt(t.getAttribute("data-i"),10));
+    e.preventDefault();
+  }
+},{passive:false});
+document.getElementById("reset").addEventListener("click",function(){build(12);if(window.SFX)window.SFX.click();});
+document.addEventListener("keydown",function(e){
+  if(e.key==="r"||e.key==="R")build(12);
+  if(e.key==="1")build(12);
+  if(e.key==="2")build(16);
+  if(e.key==="3")build(20);
+});
+build(12);
+})();
+</script>
+<script id="gamemode-js">
+(function(){
+  "use strict";
+  var ALL=["computer","tablet","phone"];
+  function detect(){var w=window.innerWidth||1200;
+    return w>=1024?"computer":(w>=660?"tablet":"phone");}
+  function apply(){
+    var m=null;try{m=localStorage.getItem("gb_mode");}catch(e){}
+    if(ALL.indexOf(m)<0)m=detect();
+    var b=document.body;
+    for(var i=0;i<ALL.length;i++)b.classList.remove("m-"+ALL[i]);
+    b.classList.add("m-"+m);
+  }
+  apply();
+  window.addEventListener("resize",apply);
+  window.addEventListener("orientationchange",function(){setTimeout(apply,120);});
+})();
+</scr'+'ipt>
+</body>
+</html>
