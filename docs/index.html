@@ -519,5 +519,13 @@ body.m-phone .pagehint{font-size:12.5px}
   });
 })();
 </script>
+<script id="bgsel">
+(function(){
+  try{
+    var s=localStorage.getItem("gb_bg");
+    if(s)document.body.style.backgroundImage='url("'+s+'")';
+  }catch(e){}
+})();
+</script>
 </body>
 </html>

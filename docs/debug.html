@@ -169,5 +169,13 @@ footer{border-top:1px solid rgba(255,255,255,.14);background:rgba(8,18,34,.72);p
   });
 })();
 </script>
+<script id="bgsel">
+(function(){
+  try{
+    var s=localStorage.getItem("gb_bg");
+    if(s)document.body.style.backgroundImage='url("'+s+'")';
+  }catch(e){}
+})();
+</script>
 </body>
 </html>
