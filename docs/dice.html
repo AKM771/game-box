@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>骰子猜大小 — 小游戏合集</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f5f6;color:#1b1b1e;font:16px/1.6 -apple-system,"Segoe UI",system-ui,"Microsoft YaHei",sans-serif;text-align:center}
+.top{padding:14px}
+.top a{color:#2f5596;text-decoration:none;font-size:14px}
+h1{font-size:20px;margin:10px 0 6px}
+.info{color:#55555c;font-size:14px;margin:6px 0 14px}
+.lv{margin-bottom:14px}
+.lv button{font:inherit;font-size:13px;padding:8px 20px;margin:0 4px;border:1px solid #c9c9ce;background:#fff;border-radius:8px;cursor:pointer;min-height:42px}
+.lv button.on{background:#1b1b1e;color:#fff;border-color:#1b1b1e;font-weight:650}
+#dice{display:flex;gap:18px;justify-content:center;min-height:96px;align-items:center;flex-wrap:wrap}
+.die{width:88px;height:88px;background:#fff;border:2px solid #d9d9dd;border-radius:14px;box-shadow:0 5px 14px rgba(0,0,0,.16);position:relative;transition:transform .12s}
+.die.roll{animation:shake .42s}
+@keyframes shake{0%{transform:rotate(0)}25%{transform:rotate(-14deg) translateY(-6px)}50%{transform:rotate(10deg)}75%{transform:rotate(-8deg)}100%{transform:rotate(0)}}
+.pip{position:absolute;width:16px;height:16px;border-radius:50%;background:#1b1b1e}
+.p1{left:50%;top:50%;transform:translate(-50%,-50%)}
+.p2{left:14px;top:14px}.p3{right:14px;top:14px}
+.p4{left:14px;bottom:14px}.p5{right:14px;bottom:14px}
+.p6{left:14px;top:50%;transform:translateY(-50%)}
+.p7{right:14px;top:50%;transform:translateY(-50%)}
+#sum{font-size:30px;font-weight:700;min-height:40px;margin-top:10px}
+#bet{margin-top:14px}
+#bet button{font:inherit;font-size:16px;padding:10px 30px;margin:0 5px;border:1px solid #c9c9ce;background:#fff;border-radius:9px;cursor:pointer;min-height:44px}
+#bet button.on{background:#2f5596;color:#fff;border-color:#2f5596;font-weight:650}
+#bet button.go{background:#2E7D32;color:#fff;border-color:#2E7D32}
+#bet button.go:disabled{background:#bbb;border-color:#bbb}
+.msg{min-height:26px;color:#2f5596;font-weight:600;margin:14px 0 4px}
+.tip{color:#6b6b70;font-size:13px;margin-top:8px}
+#log{max-width:520px;margin:8px auto 0;text-align:left;font-size:13.5px;color:#55555c;max-height:96px;overflow-y:auto;background:#fff;border:1px solid #e2e2e5;border-radius:8px;padding:6px 10px}
+</style>
+</head>
+<body>
+<div class="top"><a href="index.html">← 小游戏合集</a></div>
+<h1>骰子猜大小</h1>
+<p class="info">赢 <b id="w">0</b> · 输 <b id="l">0</b> · 最高连胜 <b id="b">0</b> · 两颗 <b id="mode">大/小</b></p>
+<div class="lv">
+  <button data-n="2" class="on">两颗（猜大小）</button>
+  <button data-n="3">三颗（猜点数）</button>
+</div>
+<div id="dice"></div>
+<div id="sum"></div>
+<div id="bet">
+  <button data-b="big">押大</button>
+  <button data-b="small">押小</button>
+  <button data-b="odd">押单</button>
+  <button data-b="even">押双</button>
+  <button class="go" id="roll" disabled>掷！</button>
+</div>
+<p class="msg" id="msg">选一个押注，然后掷</p>
+<div id="log"></div>
+<p class="tip">两颗：和 3-10 小、11-17 大、豹子(同点)通杀 · 单/双按和 · 三颗：猜点数区间（10 以下小 / 11-17 大 / 18 豹子）· 赢 +1 连胜</p>
+<script>
+(function(){
+"use strict";
+var n=2,pick=null,rolling=false,over=false;
+var diceEl=document.getElementById("dice"),sumEl=document.getElementById("sum"),
+    msgEl=document.getElementById("msg"),rollBtn=document.getElementById("roll"),
+    logEl=document.getElementById("log"),modeEl=document.getElementById("mode");
+var wEl=document.getElementById("w"),lEl=document.getElementById("l"),bEl=document.getElementById("b");
+var w=0,l=0,streak=0,best=0,history=[];
+
+function load(){
+  try{var s=JSON.parse(localStorage.getItem("dice_stat")||"{}");w=s.w||0;l=s.l||0;best=s.b||0;history=s.h||[];}catch(e){}
+  wEl.textContent=w;lEl.textContent=l;bEl.textContent=best;
+  logEl.innerHTML=history.slice(0,10).map(function(h){return "<div>"+h+"</div>";}).join("");
+}
+function save(){
+  try{localStorage.setItem("dice_stat",JSON.stringify({w:w,l:l,b:best,h:history.slice(0,10)}));}catch(e){}
+}
+function pips(v){
+  var map={1:[["p1"]],2:[["p2"],["p5"]],3:[["p2"],["p1"],["p5"]],
+           4:[["p2"],["p5"],["p3"],["p4"]],5:[["p2"],["p5"],["p3"],["p4"],["p1"]],
+           6:[["p2"],["p5"],["p3"],["p4"],["p6"],["p7"]]};
+  return map[v]||[];
+}
+function mkDie(v){
+  var d=document.createElement("div");
+  d.className="die";
+  var ps=pips(v);
+  for(var i=0;i<ps.length;i++){
+    var p=document.createElement("div");
+    p.className="pip "+ps[i][0];
+    d.appendChild(p);
+  }
+  return d;
+}
+function render(vals,rollingQ){
+  diceEl.innerHTML="";
+  for(var i=0;i<vals.length;i++){
+    var d=mkDie(vals[i]);
+    if(rollingQ)d.classList.add("roll");
+    diceEl.appendChild(d);
+  }
+}
+function sumOf(vals){
+  var s=0;for(var i=0;i<vals.length;i++)s+=vals[i];
+  return s;
+}
+function isLeopard(vals){
+  for(var i=1;i<vals.length;i++)if(vals[i]!==vals[0])return false;
+  return true;
+}
+function judge(vals){
+  var sum=sumOf(vals);
+  var leo=isLeopard(vals);
+  var big=sum>=11&&sum<=17,small=sum>=3&&sum<=10;
+  var odd=sum%2===1;
+  var win=false;
+  if(n===2){
+    if(pick==="big")win=big&&!leo;
+    else if(pick==="small")win=small&&!leo;
+    else if(pick==="odd")win=odd;
+    else if(pick==="even")win=!odd;
+    // 豹子：大小通杀，单双照判
+    if(leo&&n===2){if(pick==="big"||pick==="small")win=false;}
+  }else{
+    // 三颗猜大小按点数区间（10-17 之外=小；单双/大小一致用和）
+    if(pick==="big")win=sum>=11;
+    else if(pick==="small")win=sum<=10;
+    else if(pick==="odd")win=odd;
+    else if(pick==="even")win=!odd;
+    if(leo)win=false;   // 豹子通杀（猜单双也杀，老规矩狠一点）
+  }
+  var txt=(n===2?"两颗":"三颗")+" 出 "+vals.join("+")+" = "+sum+(leo?" 豹子":"")+" · 你押 "+
+    ({big:"大",small:"小",odd:"单",even:"双"})[pick]+" → "+(win?"赢":"输");
+  if(win){
+    w++;streak++;
+    if(streak>best){best=streak;bEl.textContent=best;}
+    wEl.textContent=w;
+    msgEl.textContent=txt;
+    if(window.SFX)window.SFX.win();
+  }else{
+    l++;streak=0;lEl.textContent=l;
+    msgEl.textContent=txt;
+    if(window.SFX)window.SFX.bad();
+  }
+  history.unshift(txt);
+  if(history.length>10)history.length=10;
+  logEl.innerHTML=history.map(function(h){return "<div>"+h+"</div>";}).join("");
+  save();
+}
+function roll(){
+  if(rolling||!pick)return;
+  rolling=true;rollBtn.disabled=true;
+  var spins=10,frame=0;
+  var iv=setInterval(function(){
+    frame++;
+    var tmp=[];
+    for(var i=0;i<n;i++)tmp.push(1+Math.floor(Math.random()*6));
+    render(tmp,true);
+    if(frame>=spins){
+      clearInterval(iv);
+      var final=[];
+      for(var k=0;k<n;k++)final.push(1+Math.floor(Math.random()*6));
+      render(final,false);
+      rolling=false;
+      rollBtn.disabled=false;
+      judge(final);
+    }
+  },55);
+  if(window.SFX)window.SFX.drop();
+}
+function setPick(b){
+  var bs=document.getElementById("bet").querySelectorAll("button[data-b]");
+  for(var i=0;i<bs.length;i++)bs[i].classList.toggle("on",bs[i]===b);
+  pick=b.getAttribute("data-b");
+  rollBtn.disabled=false;
+  msgEl.textContent="押好了："+({big:"大",small:"小",odd:"单",even:"双"})[pick]+" · 按「掷！」";
+  if(window.SFX)window.SFX.click();
+}
+document.getElementById("bet").addEventListener("click",function(e){
+  var b=e.target;
+  if(!b.getAttribute)return;
+  if(b.id==="roll"){roll();return;}
+  if(b.getAttribute("data-b"))setPick(b);
+});
+document.querySelector(".lv").addEventListener("click",function(e){
+  var b=e.target;
+  if(!b.getAttribute||!b.getAttribute("data-n"))return;
+  n=parseInt(b.getAttribute("data-n"),10);
+  for(var i=0;i<this.children.length;i++)this.children[i].classList.toggle("on",this.children[i]===b);
+  modeEl.textContent=n===2?"大/小":"大/小/单双";
+  pick=null;rollBtn.disabled=true;
+  render(new Array(n).fill(6),false);
+  msgEl.textContent="换 "+n+" 颗 · 选一个押注，然后掷";
+  if(window.SFX)window.SFX.click();
+});
+document.addEventListener("keydown",function(e){
+  if(e.key==="r"||e.key==="R"){pick=null;rollBtn.disabled=true;render(new Array(n).fill(6),false);msgEl.textContent="重掷了，选押注";}
+  if(e.key===" "){roll();e.preventDefault();}
+  if(e.key==="ArrowUp"||e.key==="ArrowDown"||e.key==="ArrowLeft"||e.key==="ArrowRight"){
+    var keys=n===2?["big","small","odd","even"]:["big","small","odd","even"];
+    var cur=keys.indexOf(pick);
+    var dir=(e.key==="ArrowLeft"||e.key==="ArrowDown")?-1:1;
+    var nx=(cur<0?0:(cur+dir+keys.length)%keys.length);
+    var bs=document.getElementById("bet").querySelectorAll("button[data-b]");
+    setPick(bs[nx]);
+    e.preventDefault();
+  }
+});
+render(new Array(n).fill(6),false);
+load();
+})();
+</script>
+</body>
+</html>

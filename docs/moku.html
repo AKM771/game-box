@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>电子木鱼 — 小游戏合集</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#1b1b1e;color:#e8e8e8;font:16px/1.6 -apple-system,"Segoe UI",system-ui,"Microsoft YaHei",sans-serif;text-align:center;min-height:100vh}
+.top{padding:14px}
+.top a{color:#9fb0c4;text-decoration:none;font-size:14px}
+h1{font-size:20px;margin:10px 0 6px;color:#f5f5f5}
+.info{color:#9fb0c4;font-size:14px;margin:6px 0 16px}
+#stage{position:relative;display:inline-block}
+canvas{background:#111;border:1px solid #333;border-radius:14px;max-width:94vw;touch-action:manipulation;cursor:pointer}
+#cnt{font-size:40px;font-weight:700;color:#FDD835;min-height:50px;line-height:50px;letter-spacing:2px}
+#rate{color:#9fb0c4;font-size:13.5px;min-height:20px}
+.msg{min-height:22px;color:#80cbc4;font-weight:600;margin:10px 0 4px}
+.lv{margin-top:12px}
+.lv button{font:inherit;font-size:13px;padding:7px 16px;margin:0 4px;border:1px solid #555;background:#262626;color:#ddd;border-radius:7px;cursor:pointer;min-height:40px}
+.lv button.on{background:#FDD835;color:#1b1b1e;border-color:#FDD835;font-weight:650}
+.tip{color:#777;font-size:13px;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="top"><a href="index.html">← 小游戏合集</a></div>
+<h1>电子木鱼</h1>
+<div id="cnt">功德 +0</div>
+<div id="rate"></div>
+<div id="stage"><canvas id="cv" width="460" height="320"></canvas></div>
+<p class="msg" id="msg">点木鱼（或敲空格）+1 功德</p>
+<div class="lv">
+  <button data-v="normal" class="on">普通木鱼</button>
+  <button data-v="gold">鎏金木鱼</button>
+  <button data-v="reset">功德清零</button>
+</div>
+<p class="tip">敲一下跳一个「功德 +1」，连点有音 · 本机记总数 · 这页就是纯解压</p>
+<script>
+(function(){
+"use strict";
+var W=460,H=320;
+var cv=document.getElementById("cv"),ctx=cv.getContext("2d");
+var cntEl=document.getElementById("cnt"),rateEl=document.getElementById("rate"),msgEl=document.getElementById("msg");
+var total=0,style="normal",pops=[],ripples=[],beat=0,rateWin=[],lastTap=0;
+function load(){try{total=parseInt(localStorage.getItem("moku_total")||"0",10)||0;}catch(e){total=0;}
+  cntEl.textContent="功德 +"+total;}
+function save(){try{localStorage.setItem("moku_total",String(total));}catch(e){}}
+function tap(x,y){
+  total++;
+  cntEl.textContent="功德 +"+total;
+  beat=10;
+  pops.push({x:x===undefined?W/2:x,y:y===undefined?H*0.62:y,t:0});
+  ripples.push({t:0});
+  var now=Date.now();
+  rateWin.push(now);
+  while(rateWin.length&&rateWin[0]<now-3000)rateWin.shift();
+  rateEl.textContent="近 3 秒 "+rateWin.length+" 下（"+(rateWin.length/3).toFixed(1)+" 次/秒）";
+  if(total%100===0){
+    msgEl.textContent="功德 "+total+"！心诚则灵";
+    if(window.SFX)window.SFX.win();
+  }else if(window.SFX){
+    window.SFX.pop();
+  }
+  save();
+}
+function step(){
+  if(beat>0)beat-=0.6;
+  for(var i=pops.length-1;i>=0;i--){pops[i].t++;if(pops[i].t>44)pops.splice(i,1);}
+  for(var r=ripples.length-1;r>=0;r--){ripples[r].t++;if(ripples[r].t>36)ripples.splice(r,1);}
+}
+function drawFish(cx,cy){
+  var gold=style==="gold";
+  var sq=1+beat*0.012;
+  ctx.save();
+  ctx.translate(cx,cy);
+  ctx.scale(sq,sq*0.96);
+  // 鱼身（半圆+底）
+  ctx.fillStyle=gold?"#C9A227":"#6D4C41";
+  ctx.beginPath();
+  ctx.moveTo(-72,34);
+  ctx.quadraticCurveTo(-78,-46,0,-52);
+  ctx.quadraticCurveTo(78,-46,72,34);
+  ctx.closePath();
+  ctx.fill();
+  // 高光
+  ctx.fillStyle=gold?"rgba(255,255,255,.35)":"rgba(255,255,255,.14)";
+  ctx.beginPath();
+  ctx.moveTo(-40,20);
+  ctx.quadraticCurveTo(-46,-30,0,-38);
+  ctx.quadraticCurveTo(20,-36,26,-14);
+  ctx.quadraticCurveTo(0,-30,-40,20);
+  ctx.closePath();
+  ctx.fill();
+  // 底座
+  ctx.fillStyle=gold?"#8D6E63":"#3E2723";
+  ctx.fillRect(-78,34,156,16);
+  ctx.fillStyle=gold?"#A1887F":"#4E342E";
+  ctx.fillRect(-64,50,128,10);
+  // 鱼眼
+  ctx.fillStyle=gold?"#4E342E":"#2b1b12";
+  ctx.beginPath();ctx.arc(-46,-4,7,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="rgba(255,255,255,.7)";
+  ctx.beginPath();ctx.arc(-48,-6,2.4,0,Math.PI*2);ctx.fill();
+  // 鱼嘴
+  ctx.strokeStyle=gold?"#4E342E":"#2b1b12";ctx.lineWidth=4;ctx.lineCap="round";
+  ctx.beginPath();ctx.arc(-70,14,12,-0.6,1.2);ctx.stroke();
+  // 鳍纹
+  ctx.strokeStyle=gold?"rgba(78,52,46,.5)":"rgba(0,0,0,.35)";
+  ctx.lineWidth=3;
+  for(var g=0;g<3;g++){
+    ctx.beginPath();ctx.arc(24+g*14,4,26,2.4,3.9);ctx.stroke();
+  }
+  // 榔头
+  var hy=-64-Math.sin(beat*0.9)*8;
+  ctx.save();
+  ctx.translate(6,hy);
+  ctx.rotate(-0.5-beat*0.04);
+  ctx.fillStyle="#8D6E63";
+  ctx.fillRect(-3,-64,6,64);
+  ctx.fillStyle="#455A64";
+  ctx.fillRect(-13,-78,26,20);
+  ctx.restore();
+  ctx.restore();
+}
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  // 背景纹
+  ctx.fillStyle="#151515";ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle="rgba(255,255,255,.05)";
+  ctx.lineWidth=1;
+  ctx.beginPath();ctx.arc(W/2,H*0.6,120,0,Math.PI*2);ctx.stroke();
+  ctx.beginPath();ctx.arc(W/2,H*0.6,150,0,Math.PI*2);ctx.stroke();
+  drawFish(W/2,H*0.6);
+  // 涟漪
+  for(var r=0;r<ripples.length;r++){
+    var t=ripples[r].t/36;
+    ctx.strokeStyle="rgba(253,216,53,"+(1-t)*0.5+")";
+    ctx.lineWidth=3;
+    ctx.beginPath();ctx.arc(W/2,H*0.6,90+t*130,0,Math.PI*2);ctx.stroke();
+  }
+  // 飘字
+  ctx.textAlign="center";
+  for(var i=0;i<pops.length;i++){
+    var p=pops[i];
+    var t2=p.t/44;
+    ctx.fillStyle="rgba(253,216,53,"+(1-t2)+")";
+    ctx.font="bold "+(20+t2*8)+"px sans-serif";
+    ctx.fillText("+1 功德",p.x,p.y-t2*70);
+  }
+}
+function loop(){step();draw();requestAnimationFrame(loop);}
+function pressAt(e){
+  var rect=cv.getBoundingClientRect();
+  var t=(e.touches&&e.touches[0])||e;
+  var x=(t.clientX-rect.left)/rect.width*W;
+  var y=(t.clientY-rect.top)/rect.height*H;
+  tap(x,y);
+}
+cv.addEventListener("click",pressAt);
+cv.addEventListener("touchstart",function(e){pressAt(e);e.preventDefault();},{passive:false});
+document.addEventListener("keydown",function(e){
+  if(e.key===" "){tap();e.preventDefault();}
+  if(e.key==="m"||e.key==="M")tap();
+});
+document.querySelector(".lv").addEventListener("click",function(e){
+  var b=e.target;
+  if(!b.getAttribute||!b.getAttribute("data-v"))return;
+  var v=b.getAttribute("data-v");
+  if(v==="reset"){
+    total=0;cntEl.textContent="功德 +0";save();
+    msgEl.textContent="一切归零，重新开始";
+    rateWin=[];
+    rateEl.textContent="";
+    return;
+  }
+  style=v;
+  for(var i=0;i<this.children.length;i++){
+    var c=this.children[i];
+    if(c.getAttribute&&c.getAttribute("data-v"))c.classList.toggle("on",c===b);
+  }
+  msgEl.textContent=v==="gold"?"换上鎏金木鱼":"换回普通木鱼";
+  if(window.SFX)window.SFX.click();
+});
+load();loop();
+})();
+</script>
+</body>
+</html>

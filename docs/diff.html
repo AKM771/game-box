@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>找不同 — 小游戏合集</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f5f6;color:#1b1b1e;font:16px/1.6 -apple-system,"Segoe UI",system-ui,"Microsoft YaHei",sans-serif;text-align:center}
+.top{padding:14px}
+.top a{color:#2f5596;text-decoration:none;font-size:14px}
+h1{font-size:20px;margin:10px 0 6px}
+.info{color:#55555c;font-size:14px;margin:6px 0 12px}
+#modes{margin-bottom:12px}
+#modes button{font:inherit;font-size:13px;padding:6px 14px;margin:0 3px;border:1px solid #c9c9ce;background:#fff;border-radius:6px;cursor:pointer;min-height:38px}
+#modes button.on{background:#1b1b1e;color:#fff;border-color:#1b1b1e}
+#pair{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.pane{background:#fff;border:1px solid #d9d9dd;border-radius:10px;padding:8px;position:relative}
+.pane canvas{display:block;touch-action:none;cursor:pointer;border-radius:6px}
+#next{margin-top:12px}
+#next button{font:inherit;padding:8px 22px;border:1px solid #c9c9ce;background:#fff;border-radius:7px;cursor:pointer;min-height:42px}
+.msg{min-height:24px;color:#2f5596;font-weight:600;margin:12px 0 4px}
+.tip{color:#6b6b70;font-size:13px;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="top"><a href="index.html">← 小游戏合集</a></div>
+<h1>找不同</h1>
+<p class="info">第 <b id="lvl">1</b> 关 · 找到 <b id="found">0</b>/<b id="total">5</b> · 用时 <b id="secs">0</b> 秒</p>
+<div id="modes">
+  <button data-v="easy" class="on">简单（差异明显）</button>
+  <button data-v="hard">困难（差一个色号）</button>
+</div>
+<div id="pair">
+  <div class="pane"><canvas id="c1" width="300" height="300"></canvas></div>
+  <div class="pane"><canvas id="c2" width="300" height="300"></canvas></div>
+</div>
+<div id="next"><button id="btn">下一组</button></div>
+<p class="msg" id="msg">左右两图有 5 处不同，点中差异处标红</p>
+<p class="tip">两图都是程序画的（花砖图案）· 差异可以是颜色深浅/缺块/图案颠倒 · 点错闪绿提示 · 手机左右滑着看</p>
+<script>
+(function(){
+"use strict";
+var N=6,S=50;
+var c1=document.getElementById("c1"),c2=document.getElementById("c2");
+var x1=c1.getContext("2d"),x2=c2.getContext("2d");
+var lvlEl=document.getElementById("lvl"),foundEl=document.getElementById("found"),
+    totEl=document.getElementById("total"),secEl=document.getElementById("secs"),
+    msgEl=document.getElementById("msg"),btn=document.getElementById("btn");
+var mode="easy",lvl=1,found=0,diffs=[],marks=[],secs=0,timer=null,over=false;
+
+function hue(i){return (i*57+lvl*40)%360;}
+function pal(isDiff,d){
+  var h=hue(d);
+  if(isDiff)h=(h+(mode==="easy"?95:14))%360;
+  return "hsl("+h+","+(mode==="easy"?62:58)+"%,"+(mode==="easy"?(isDiff?38:56):(isDiff?48:52))+"%)";
+}
+function drawOne(g,patch){
+  var sz=S;
+  for(var r=0;r<N;r++)for(var c=0;c<N;c++){
+    var i=r*N+c;
+    var d=patch[i];
+    // 底色（d>0 的格在右图是差异变体）
+    g.fillStyle=pal(d>0,i);
+    g.fillRect(c*sz,r*sz,sz,sz);
+    // 图案层
+    var kind=(i*7+lvl*3)%4;
+    var col=(mode==="hard")?"rgba(255,255,255,.55)":"rgba(0,0,0,.30)";
+    g.strokeStyle=col;g.fillStyle=col;g.lineWidth=3;
+    var cx=c*sz+sz/2,cy=r*sz+sz/2;
+    if(d===2)kind=(kind+1)%4;
+    if(d===3){
+      // 缺一块
+      g.fillStyle="rgba(255,255,255,.75)";
+      g.fillRect(c*sz+6,r*sz+6,sz-12,sz-12);
+      continue;
+    }
+    if(kind===0){ // 同心圆
+      g.beginPath();g.arc(cx,cy,14,0,Math.PI*2);g.stroke();
+      g.beginPath();g.arc(cx,cy,6,0,Math.PI*2);g.stroke();
+    }else if(kind===1){ // 交叉线
+      g.beginPath();g.moveTo(c*sz+8,r*sz+8);g.lineTo(c*sz+sz-8,r*sz+sz-8);
+      g.moveTo(c*sz+sz-8,r*sz+8);g.lineTo(c*sz+8,r*sz+sz-8);g.stroke();
+    }else if(kind===2){ // 方框
+      g.strokeRect(c*sz+11,r*sz+11,sz-22,sz-22);
+    }else{ // 三角
+      g.beginPath();g.moveTo(cx,r*sz+10);g.lineTo(c*sz+sz-9,r*sz+sz-10);g.lineTo(c*sz+9,r*sz+sz-10);g.closePath();g.stroke();
+    }
+  }
+  // 差异高亮（找到后）
+  for(var m=0;m<marks.length;m++){
+    var mi=marks[m],mr=Math.floor(mi/N),mc=mi%N;
+    g.strokeStyle="#E53935";g.lineWidth=4;
+    g.strokeRect(mc*sz+3,mr*sz+3,sz-6,sz-6);
+  }
+}
+function patchDiff(){
+  // 生成 patch 数组：默认 0；对每处差异填 1/2/3（左图画原版，右图画变体）
+  var p=new Array(N*N).fill(0);
+  for(var k=0;k<diffs.length;k++)p[diffs[k]]=[1,2,3][k%3];
+  return p;
+}
+function build(){
+  found=0;marks=[];secs=0;over=false;
+  if(timer)clearInterval(timer);
+  secEl.textContent="0";
+  var pool=[];for(var i=0;i<N*N;i++)pool.push(i);
+  for(var j=pool.length-1;j>0;j--){var k=Math.floor(Math.random()*(j+1));var t=pool[j];pool[j]=pool[k];pool[k]=t;}
+  diffs=pool.slice(0,5);
+  var patch=patchDiff();
+  patches.cache=patch;
+  drawOne(x1,patch.map(function(){return 0;}));   // 左=基准
+  drawOne(x2,patch);                              // 右=变异
+  lvlEl.textContent=lvl;foundEl.textContent="0";totEl.textContent="5";
+  msgEl.textContent="两图有 5 处不同，点差异处标红";
+  timer=setInterval(function(){if(!over){secs++;secEl.textContent=secs;}},1000);
+}
+function hit(canvas,e){
+  if(over)return;
+  var rect=canvas.getBoundingClientRect();
+  var t=(e.touches&&e.touches[0])||e;
+  var x=(t.clientX-rect.left)/rect.width*canvas.width;
+  var y=(t.clientY-rect.top)/rect.height*canvas.height;
+  var c=Math.floor(x/S),r=Math.floor(y/S);
+  if(c<0||c>=N||r<0||r>=N)return;
+  var i=r*N+c;
+  if(marks.indexOf(i)>=0)return;
+  if(diffs.indexOf(i)>=0){
+    marks.push(i);found++;
+    foundEl.textContent=found;
+    drawOne(x1,patches.cache.map(function(){return 0;}));
+    drawOne(x2,patches.cache);
+    if(window.SFX)window.SFX.coin();
+    if(found>=5){
+      over=true;if(timer)clearInterval(timer);
+      msgEl.textContent="全找到了！第 "+lvl+" 关 "+secs+" 秒 · 点「下一组」";
+      if(window.SFX)window.SFX.win();
+      var b=null;try{b=parseInt(localStorage.getItem("diff_best")||"0",10)||0;}catch(e2){}
+      var isBest=!b||secs<b;
+      if(isBest){try{localStorage.setItem("diff_best",String(secs));}catch(e2){}}
+      lvl++;
+    }
+  }else{
+    msgEl.textContent="不是这儿，再仔细看…";
+    drawOne(x2,patches.cache);
+    // 闪一下
+    var g=x2;
+    g.fillStyle="rgba(67,160,71,.5)";
+    g.fillRect(c*S,r*S,S,S);
+    if(window.SFX)window.SFX.bad();
+    setTimeout(function(){drawOne(x2,patches.cache);},260);
+  }
+}
+var patches={cache:null};
+c1.addEventListener("click",function(e){hit(c1,e);});
+c2.addEventListener("click",function(e){hit(c2,e);});
+c2.addEventListener("touchstart",function(e){hit(c2,e);e.preventDefault();},{passive:false});
+btn.addEventListener("click",function(){build();if(window.SFX)window.SFX.click();});
+document.getElementById("modes").addEventListener("click",function(e){
+  var b=e.target;
+  if(!b.getAttribute||!b.getAttribute("data-v"))return;
+  mode=b.getAttribute("data-v");
+  for(var i=0;i<this.children.length;i++)this.children[i].classList.toggle("on",this.children[i]===b);
+  build();
+  if(window.SFX)window.SFX.click();
+});
+document.addEventListener("keydown",function(e){
+  if(e.key==="r"||e.key==="R")build();
+});
+build();
+})();
+</script>
+</body>
+</html>

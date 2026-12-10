@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>台球 — 小游戏合集</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f5f6;color:#1b1b1e;font:16px/1.6 -apple-system,"Segoe UI",system-ui,"Microsoft YaHei",sans-serif;text-align:center}
+.top{padding:14px}
+.top a{color:#2f5596;text-decoration:none;font-size:14px}
+h1{font-size:20px;margin:10px 0 6px}
+.info{color:#55555c;font-size:14px;margin:6px 0 14px}
+canvas{background:#00695C;border:1px solid #d9d9dd;border-radius:10px;max-width:94vw;touch-action:none}
+.msg{min-height:24px;color:#2f5596;font-weight:600;margin:12px 0 4px}
+.tip{color:#6b6b70;font-size:13px;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="top"><a href="index.html">← 小游戏合集</a></div>
+<h1>台球</h1>
+<p class="info">进球 <b id="potted">0</b>/7 · 杆数 <b id="shots">0</b> · 最佳 <b id="best">--</b> · <b id="left">剩 7 球</b></p>
+<canvas id="cv" width="640" height="400"></canvas>
+<p class="msg" id="msg">拖动瞄准：从白球往反方向拉，拉得越远劲越大，松手击球</p>
+<p class="tip">母球=白，全彩球进洞才算数 · 球全进即胜，杆数越少越好 · 重新开局点画布（停稳后）</p>
+<script>
+(function(){
+"use strict";
+var W=640,H=400,R=9,PR=8.5,PW=14;  // 洞半径 球半径 挡板
+var cv=document.getElementById("cv"),ctx=cv.getContext("2d");
+var pEl=document.getElementById("potted"),sEl=document.getElementById("shots"),
+    bestEl=document.getElementById("best"),leftEl=document.getElementById("left"),msgEl=document.getElementById("msg");
+var balls=[],potted=0,shots=0,aiming=false,aimFrom=null,over=false,moving=false,shake=0;
+var COLS=["#E53935","#FB8C00","#FDD835","#43A047","#1E88E5","#8E24AA","#8D6E63"];
+var HOLES=[[PW,PW],[W/2,PW],[W-PW,PW],[PW,H-PW],[W/2,H-PW],[W-PW,H-PW]];
+
+function loadBest(){try{var b=parseInt(localStorage.getItem("billiard_best")||"",10)||0;bestEl.textContent=b||"--";}catch(e){bestEl.textContent="--";}}
+function saveBest(){
+  if(potted<7)return;
+  var b=null;try{b=parseInt(localStorage.getItem("billiard_best")||"",10)||0;}catch(e){}
+  if(!b||shots<b){try{localStorage.setItem("billiard_best",String(shots));}catch(e){}bestEl.textContent=shots;}
+}
+function reset(){
+  balls=[{x:W*0.28,y:H/2,vx:0,vy:0,c:"#fff",cue:true}];
+  var cx=W*0.72,cy=H/2,s=PR*1.76;
+  var rows=[[0,0],[-s*.5,s*.87],[s*.5,s*.87],[-s,s*1.74],[0,s*1.74],[s,s*1.74],[-s*1.5,s*2.6],[-s*.5,s*2.6],[s*.5,s*2.6],[s*1.5,s*2.6]];
+  for(var i=0;i<10;i++){
+    var ox=rows[i][0]+(Math.random()-.5)*0.4,oy=rows[i][1]+(Math.random()-.5)*0.4;
+    balls.push({x:cx+ox,y:cy+oy,vx:0,vy:0,c:i===0?"#000":COLS[i%7],num:i+1,cue:false});
+  }
+  potted=0;shots=0;over=false;aiming=false;moving=false;
+  pEl.textContent="0";sEl.textContent="0";leftEl.textContent="剩 7 球";
+  msgEl.textContent="拖动瞄准：从白球往反方向拉，拉得越远劲越大";
+  loadBest();draw();
+}
+function movingQ(){
+  for(var i=0;i<balls.length;i++){
+    if(Math.hypot(balls[i].vx,balls[i].vy)>0.06)return true;
+  }
+  return false;
+}
+function step(){
+  if(shake>0)shake--;
+  if(over)return;
+  var mv=movingQ();
+  if(mv){
+    for(var i=0;i<balls.length;i++){
+      var b=balls[i];
+      if(!b)continue;
+      b.x+=b.vx;b.y+=b.vy;
+      b.vx*=0.988;b.vy*=0.988;
+      if(Math.hypot(b.vx,b.vy)<0.06){b.vx=0;b.vy=0;}
+      // 挡板
+      if(b.x<PW+R){b.x=PW+R;b.vx=Math.abs(b.vx)*0.9;}
+      if(b.x>W-PW-R){b.x=W-PW-R;b.vx=-Math.abs(b.vx)*0.9;}
+      if(b.y<PW+R){b.y=PW+R;b.vy=Math.abs(b.vy)*0.9;}
+      if(b.y>H-PW-R){b.y=H-PW-R;b.vy=-Math.abs(b.vy)*0.9;}
+      // 洞
+      for(var h=0;h<HOLES.length;h++){
+        var d=Math.hypot(b.x-HOLES[h][0],b.y-HOLES[h][1]);
+        if(d<16){
+          if(b.cue){
+            b.x=W*0.28;b.y=H/2;b.vx=0;b.vy=0;
+            shake=6;msgEl.textContent="白球落袋！摆回原位，罚 1 杆";
+            shots++;sEl.textContent=shots;
+            if(window.SFX)window.SFX.bad();
+          }else{
+            balls=balls.filter(function(x){return x!==b;});
+            potted++;pEl.textContent=potted;leftEl.textContent="剩 "+(7-potted)+" 球";
+            if(window.SFX)window.SFX.coin();
+            if(potted>=7){
+              over=true;saveBest();
+              msgEl.textContent="全进！"+shots+" 杆"+(bestEl.textContent==String(shots)?"（新纪录）":"")+" · 点画布重开";
+              if(window.SFX)window.SFX.win();
+            }else{
+              msgEl.textContent="好球！剩 "+(7-potted)+" 球";
+            }
+          }
+          break;
+        }
+      }
+    }
+    // 球-球碰撞
+    for(var a=0;a<balls.length;a++)for(var c=a+1;c<balls.length;c++){
+      var A=balls[a],B2=balls[c];
+      if(!A||!B2)continue;
+      var dx=B2.x-A.x,dy=B2.y-A.y,dd=Math.hypot(dx,dy);
+      if(dd>0&&dd<R*2){
+        var nx=dx/dd,ny=dy/dd;
+        var sep=(R*2-dd)/2;
+        A.x-=nx*sep;A.y-=ny*sep;
+        B2.x+=nx*sep;B2.y+=ny*sep;
+        var rel=(A.vx-B2.vx)*nx+(A.vy-B2.vy)*ny;
+        if(rel>0){
+          A.vx-=rel*nx*0.96;A.vy-=rel*ny*0.96;
+          B2.vx+=rel*nx*0.96;B2.vy+=rel*ny*0.96;
+          shake=2;
+        }
+      }
+    }
+    if(!movingQ()&&!over){
+      moving=false;
+      msgEl.textContent="球停了 · 继续瞄准";
+    }
+  }
+}
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  ctx.save();
+  if(shake>0)ctx.translate((Math.random()-0.5)*shake,(Math.random()-0.5)*shake);
+  // 台呢
+  ctx.fillStyle="#00695C";ctx.fillRect(0,0,W,H);
+  ctx.fillStyle="rgba(255,255,255,.04)";
+  for(var gy=0;gy<H;gy+=40)ctx.fillRect(0,gy,W,20);
+  // 挡板
+  ctx.fillStyle="#5D4037";
+  ctx.fillRect(0,0,W,PW);ctx.fillRect(0,H-PW,W,PW);
+  ctx.fillRect(0,0,PW,H);ctx.fillRect(W-PW,0,PW,H);
+  // 洞
+  for(var h=0;h<HOLES.length;h++){
+    ctx.fillStyle="#000";
+    ctx.beginPath();ctx.arc(HOLES[h][0],HOLES[h][1],16,0,Math.PI*2);ctx.fill();
+  }
+  // 瞄准线
+  if(aiming&&aimFrom){
+    var cue=balls[0];
+    var dx=aimFrom.x-cue.x,dy=aimFrom.y-cue.y;
+    var d=Math.hypot(dx,dy);
+    if(d>2){
+      ctx.strokeStyle="rgba(255,255,255,.85)";ctx.lineWidth=2;ctx.setLineDash([8,7]);
+      ctx.beginPath();
+      ctx.moveTo(cue.x,cue.y);
+      ctx.lineTo(cue.x+dx/d*400,cue.y+dy/d*400);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // 力度
+      var pw=Math.min(1,d/170);
+      ctx.fillStyle="rgba(0,0,0,.4)";ctx.fillRect(14,H-34,150,20);
+      ctx.fillStyle=pw>0.85?"#E53935":(pw>0.5?"#FB8C00":"#43A047");
+      ctx.fillRect(16,H-32,146*pw,16);
+      ctx.fillStyle="#fff";ctx.font="12px sans-serif";ctx.textAlign="left";
+      ctx.fillText("力度",20,H-20);
+    }
+  }
+  // 球
+  for(var i=0;i<balls.length;i++){
+    var b=balls[i];
+    ctx.fillStyle=b.c;
+    ctx.beginPath();ctx.arc(b.x,b.y,R,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle="rgba(0,0,0,.4)";ctx.lineWidth=1;ctx.stroke();
+    if(!b.cue){
+      ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(b.x,b.y,4.6,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle="#1b1b1e";ctx.font="bold 7px sans-serif";ctx.textAlign="center";
+      ctx.fillText(String(b.num||i),b.x,b.y+2.4);
+    }
+    // 高光
+    ctx.fillStyle="rgba(255,255,255,.65)";
+    ctx.beginPath();ctx.arc(b.x-3,b.y-3,2,0,Math.PI*2);ctx.fill();
+  }
+  if(over){
+    ctx.fillStyle="rgba(0,0,0,.5)";ctx.fillRect(0,0,W,H);
+    ctx.fillStyle="#fff";ctx.textAlign="center";
+    ctx.font="bold 26px sans-serif";
+    ctx.fillText("全进！"+shots+" 杆",W/2,H/2-6);
+    ctx.font="15px sans-serif";
+    ctx.fillText("点画布重开",W/2,H/2+22);
+  }
+  ctx.restore();
+}
+function toCv(e){
+  var rect=cv.getBoundingClientRect();
+  var t=(e.touches&&e.touches[0])||e;
+  return {x:(t.clientX-rect.left)/rect.width*W,y:(t.clientY-rect.top)/rect.height*H};
+}
+function press(e){
+  if(over)return;
+  if(movingQ())return;
+  var cue=balls[0];
+  if(!cue)return;
+  aiming=true;aimFrom=toCv(e);
+}
+function move(e){
+  if(!aiming)return;
+  aimFrom=toCv(e);
+  draw();
+}
+function release(){
+  if(!aiming)return;
+  aiming=false;
+  if(!aimFrom)return;
+  var cue=balls[0];
+  var dx=aimFrom.x-cue.x,dy=aimFrom.y-cue.y;
+  var d=Math.hypot(dx,dy);
+  if(d<10){draw();return;}
+  var pw=Math.min(1,d/170);
+  var sp=3+pw*13;
+  cue.vx=dx/d*sp;cue.vy=dy/d*sp;
+  shots++;sEl.textContent=shots;
+  moving=true;
+  aimFrom=null;
+  msgEl.textContent="";
+  if(window.SFX)window.SFX.drop();
+  draw();
+}
+cv.addEventListener("mousedown",function(e){press(e);});
+cv.addEventListener("mousemove",function(e){move(e);});
+cv.addEventListener("mouseup",function(e){
+  if(aiming){release();return;}
+  if(over){reset();return;}
+});
+cv.addEventListener("touchstart",function(e){press(e);e.preventDefault();},{passive:false});
+cv.addEventListener("touchmove",function(e){move(e);e.preventDefault();},{passive:false});
+cv.addEventListener("touchend",function(e){release();e.preventDefault();},{passive:false});
+document.addEventListener("keydown",function(e){
+  if(e.key==="r"||e.key==="R")reset();
+});
+function loop(){step();draw();requestAnimationFrame(loop);}
+loadBest();reset();loop();
+})();
+</script>
+</body>
+</html>
