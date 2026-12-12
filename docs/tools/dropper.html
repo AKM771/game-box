@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小吸管 — 屏幕取色小工具</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;background:rgba(14,24,32,.92);color:#e8eef4;
+  font:15px/1.5 -apple-system,"Segoe UI",system-ui,"Microsoft YaHei",sans-serif;
+  overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:none;
+}
+#bar{
+  position:fixed;top:14px;left:14px;display:flex;align-items:center;gap:10px;
+  background:#171f28;border:1px solid #2a3542;border-radius:14px;
+  padding:8px 10px;box-shadow:0 6px 22px rgba(0,0,0,.5);
+  transition:transform .18s ease,opacity .18s ease;
+}
+#bar.through{pointer-events:none}
+#bar.through > *{pointer-events:none}
+body.through #reopen{pointer-events:auto}
+#pill{
+  width:34px;height:34px;border-radius:10px;background:#222c37;cursor:grab;
+  position:relative;flex:0 0 auto;touch-action:none;
+}
+#pill:active{cursor:grabbing}
+/* 自绘小吸管图标（Feather 风格 stroke 路径，24×24） */
+#pill svg{position:absolute;inset:5px;width:24px;height:24px;stroke:#9fb6cc;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#glass{
+  width:44px;height:44px;border-radius:50%;background:#0d141b;
+  border:2px solid #33404f;flex:0 0 auto;cursor:pointer;position:relative;
+  display:flex;align-items:center;justify-content:center;
+}
+#glass .swatch{width:26px;height:26px;border-radius:50%;background:#3a4656;transition:background .08s}
+#glass::after{content:"";position:absolute;left:-9px;top:16px;width:0;height:0;border:7px solid transparent;border-right-color:#33404f}
+#read{display:flex;flex-direction:column;gap:1px;min-width:150px}
+#hex{font-size:17px;font-weight:650;letter-spacing:.5px}
+#hx2{font-size:12.5px;color:#8fa3b8}
+#ops{display:flex;gap:6px;align-items:center}
+#ops button{
+  width:30px;height:30px;border-radius:8px;border:1px solid #2f3b49;background:#1d2531;
+  color:#9fb6cc;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0
+}
+#ops button:active{background:#2a3646}
+#ops button svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#op{
+  -webkit-appearance:none;appearance:none;width:96px;height:6px;border-radius:3px;
+  background:linear-gradient(90deg,#000,#fff);outline:none;cursor:pointer;flex:0 0 auto
+}
+#op::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#e8eef4;border:2px solid #171f28;box-shadow:0 1px 4px rgba(0,0,0,.6)}
+#op::-moz-range-thumb{width:16px;height:16px;border:2px solid #171f28;border-radius:50%;background:#e8eef4}
+#anchor{
+  width:26px;height:26px;border-radius:7px;border:1px solid #2f3b49;background:#1d2531;
+  color:#9fb6cc;cursor:pointer;font-size:14px;line-height:1;padding:0;flex:0 0 auto
+}
+#anchor.on{background:#31445c;color:#cfe3f7;border-color:#4b6a8d}
+#sep{width:1px;height:26px;background:#2a3542;flex:0 0 auto}
+#shot{position:fixed;inset:0;background:rgba(4,8,12,.86);z-index:40;display:flex;align-items:center;justify-content:center;cursor:crosshair}
+#shot canvas{max-width:97vw;max-height:95vh;box-shadow:0 10px 40px rgba(0,0,0,.7);border:1px solid #33404f;border-radius:6px}
+#tip{z-index:60}
+@media (max-width:760px){#hx2{display:none}}
+#reopen{
+  position:fixed;top:14px;left:14px;width:34px;height:34px;border-radius:10px;
+  background:#171f28;border:1px solid #2a3549;color:#9fb6cc;display:none;cursor:pointer;
+  align-items:center;justify-content:center;z-index:9
+}
+body.collapsed #reopen{display:flex}
+#tip{
+  position:fixed;left:50%;bottom:24px;transform:translateX(-50%);
+  background:rgba(20,28,38,.96);border:1px solid #33404f;color:#cfe3f7;
+  padding:8px 18px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;
+  pointer-events:none;max-width:92vw;text-align:center;z-index:20
+}
+#tip.show{opacity:1}
+body.lock #reopen{display:flex}
+#hint{position:fixed;right:12px;bottom:10px;font-size:11.5px;color:#4d5c6e;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="bar">
+  <div id="pill" title="按住拖动到屏幕角落">
+    <!-- 自绘 Feather 风格吸管图标（简化几何 stroke，非 emoji） -->
+    <svg viewBox="0 0 24 24"><path d="M17 3l4 4-9.5 9.5H11v-3.5z"/><path d="M4 20l4.5-1.2L5.2 15.5z"/><circle cx="18.6" cy="5.4" r="1.1"/></svg>
+  </div>
+  <div id="glass" title="点这里：吸当前位置颜色（或按 S）"><div class="swatch"></div></div>
+  <div id="read">
+    <div id="hex">#3A4656</div>
+    <div id="hx2">点吸管 / 按 S 取色 · C 复制 · 拖手柄挪位</div>
+  </div>
+  <div id="ops">
+    <button id="btnCopy" title="复制 HEX（C）">
+      <svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg>
+    </button>
+    <button id="btnEye" title="系统滴管（Edge/Chrome 任意屏幕窗口，需授权一次）">
+      <svg viewBox="0 0 24 24"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>
+    </button>
+    <button id="btnShot" title="屏幕截屏取色：抓全屏一帧，点任意像素（S / Q）">
+      <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+    </button>
+    <button id="btnPin" title="固定 / 解除固定（钉住后不再跟随）">
+      <svg viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z"/></svg>
+    </button>
+    <button id="btnHide" title="收起（右上角小方块再展开）">
+      <svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>
+    </button>
+    <button id="btnPop" title="独立小窗（悬浮在小红书/抖音网页上方用）">
+      <svg viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg>
+    </button>
+  </div>
+  <div id="sep"></div>
+  <input id="op" type="range" min="0" max="1024" step="1" value="1024"
+         aria-label="条自身不透明度" title="拖动改条的透明度（10%-100%）">
+  <button id="anchor" title="点一下把条吸到屏幕右上角 / 再点还原">⌖</button>
+</div>
+<button id="reopen" title="展开小吸管">◂</button>
+<div id="tip"></div>
+<div id="hint">S/Q=屏幕截屏取色 · 👁=系统滴管 · C 复制 · alt+O 穿透 · ▣ 独立小窗 · <a href="index.html" style="color:#6b8299">← 小游戏合集</a></div>
+<script>
+(function(){
+"use strict";
+var bar=document.getElementById("bar"),pill=document.getElementById("pill"),
+    glass=document.getElementById("glass"),swatch=glass.querySelector(".swatch"),
+    hexEl=document.getElementById("hex"),hx2=document.getElementById("hx2"),
+    op=document.getElementById("op"),anchor=document.getElementById("anchor"),
+    tipEl=document.getElementById("tip"),reopen=document.getElementById("reopen");
+var S={x:null,y:null,w:0.98,op:1,pinned:false,saved:false,through:false};
+var eyed=false,last="#3A4656",tipT=0;
+
+function load(){
+  try{
+    var v=JSON.parse(localStorage.getItem("dropper_bar")||"null");
+    if(v){S.x=v.x;S.y=v.y;if(v.w!=null)S.w=v.w;if(v.op!=null)S.op=v.op;
+      S.pinned=!!v.pinned;S.saved=!!v.saved;S.through=!!v.through;}
+  }catch(e){}
+}
+function save(){
+  try{localStorage.setItem("dropper_bar",JSON.stringify(S));}catch(e){}
+}
+function tip(msg){
+  tipEl.textContent=msg;tipEl.classList.add("show");
+  clearTimeout(tipT);
+  tipT=setTimeout(function(){tipEl.classList.remove("show");},2400);
+}
+function clamp(){
+  var r=bar.getBoundingClientRect();
+  var mx=Math.max(0,innerWidth-r.width-4),my=Math.max(0,innerHeight-r.height-4);
+  var x=S.x,y=S.y;
+  if(x==null)x=14,y=14;
+  x=Math.max(4,Math.min(mx,Math.round(x)));
+  y=Math.max(4,Math.min(my,Math.round(y)));
+  S.x=x;S.y=y;
+  bar.style.left=x+"px";bar.style.top=y+"px";
+}
+function applyOp(){
+  bar.style.opacity=String(S.op);
+  var v=Math.round(S.w*1024);
+  if(Math.abs(+op.value-v)>3)op.value=v;
+  save();
+}
+function applyAnchor(){
+  anchor.classList.toggle("on",S.pinned);
+  if(S.pinned){S.x=innerWidth-bar.offsetWidth-10;S.y=10;}
+  clamp();save();
+}
+function setW(w){
+  S.w=Math.max(0.4,Math.min(1,w));applyOp();
+}
+op.addEventListener("input",function(){
+  S.w=(+op.value)/1024;applyOp();
+});
+function showTip(now){tipEl.textContent=now;tipEl.classList.add("show");clearTimeout(tipT);
+  tipT=setTimeout(function(){tipEl.classList.remove("show");},900);}
+
+function magAt(x,y){
+  // 无 EyeDropper 时的诚实兜底：读同源壁纸 bg.jpg（background-attachment:fixed，cover 对齐）
+  // 映射到点击处的真实像素；壁纸没加载好就报 body 底色，绝不编颜色
+  try{
+    if(!magAt._img){magAt._img=new Image();magAt._img.src="../bg.jpg";}
+    var im=magAt._img;
+    if(im.complete&&im.naturalWidth){
+      var s=Math.max(innerWidth/im.naturalWidth,innerHeight/im.naturalHeight);
+      var dw=im.naturalWidth*s,dh=im.naturalHeight*s;
+      var ix=Math.round((x-(innerWidth-dw)/2)/s),iy=Math.round((y-(innerHeight-dh)/2)/s);
+      if(ix>=0&&iy>=0&&ix<im.naturalWidth&&iy<im.naturalHeight){
+        var c=document.createElement("canvas");c.width=c.height=1;
+        var g=c.getContext("2d");
+        g.drawImage(im,ix,iy,1,1,0,0,1,1);
+        var d=g.getImageData(0,0,1,1).data;
+        return [d[0],d[1],d[2]];
+      }
+    }
+  }catch(e){}
+  var cs=getComputedStyle(document.body).backgroundColor||"rgb(14,24,32)";
+  var m=cs.match(/\d+(\.\d+)?/g);
+  return m?[+m[0],+m[1],+m[2]]:[14,24,32];
+}
+function pick(clientX,clientY){
+  if(window.EyeDropper){          // Chrome/Edge 103+：系统级屏幕取色（含浏览器外任意窗口）
+    finishSystemPick();
+    return;
+  }
+  var rgb=magAt(clientX,clientY);
+  var hex=rgbHex(rgb);
+  setHex(hex);
+  copy(hex);
+  tip("此浏览器无系统取色器（Firefox/Safari），读的是页面壁纸色");
+}
+function rgbHex(a){
+  return "#"+a.map(function(v){v=Math.max(0,Math.min(255,Math.round(v)));return (v<16?"0":"")+v.toString(16).toUpperCase();}).join("");
+}
+function setHex(h){
+  last=h;hexEl.textContent=h;swatch.style.background=h;
+}
+function copy(h){
+  var t=function(){showTip("已复制 "+h);};
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(h).then(t,function(){fallback(h,t);});
+  }else fallback(h,t);
+}
+function fallback(h,cb){
+  try{
+    var ta=document.createElement("textarea");ta.value=h;
+    ta.style.cssText="position:fixed;opacity:0";
+    document.body.appendChild(ta);ta.select();
+    document.execCommand("copy");document.body.removeChild(ta);cb();
+  }catch(e){showTip("复制失败，手动选中："+h);}
+}
+function finishSystemPick(){
+  try{
+    var ed=new window.EyeDropper();
+    document.body.style.cursor="crosshair";
+    ed.open().then(function(r){
+      document.body.style.cursor="";
+      var h=(r.sRGBHex||"").toUpperCase();
+      setHex(h);copy(h);
+      eyed=false;
+    },function(){document.body.style.cursor="";eyed=false;});
+  }catch(e){document.body.style.cursor="";eyed=false;showTip("取色器不可用（需 Edge/Chrome 103+）");}
+}
+function startPick(){
+  if(window.EyeDropper){finishSystemPick();return;}
+  eyed=true;document.body.style.cursor="crosshair";
+  tip("点页面任意处取色（此浏览器无系统取色器，读的是页面渲染色）");
+}
+glass.addEventListener("click",function(){startPick();});
+document.getElementById("btnEye").addEventListener("click",startPick);
+document.getElementById("btnCopy").addEventListener("click",function(){copy(last);});
+document.getElementById("btnPop").addEventListener("click",function(){
+  // 独立小窗（浏览器弹窗，可拖到小红书/抖音标签上方悬着用）
+  var u=location.href.split("#")[0];
+  var w=window.open(u,"dropper_pop","popup=yes,width=740,height=136,left=140,top=140");
+  if(!w)tip("弹窗被拦了——地址栏右侧允许弹窗再点一次");
+  else tip("独立小窗已开：把它拖到网页上方即可悬浮取色");
+});
+document.getElementById("btnShot").addEventListener("click",startShot);
+// —— 屏幕截屏取色：getDisplayMedia 抓全屏一帧 → 画进画布 → 点像素读色 ——
+var shotBox=null;
+function closeShot(){
+  if(!shotBox)return;
+  try{shotBox.parentNode.removeChild(shotBox);}catch(e){}
+  shotBox=null;
+}
+function startShot(){
+  if(shotBox){closeShot();return;}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){
+    tip("这环境不支持屏幕截屏（需 https/localhost + Chrome/Edge），可用 👁 系统滴管");
+    return;
+  }
+  navigator.mediaDevices.getDisplayMedia({video:{frameRate:1},audio:false}).then(function(stream){
+    var vid=document.createElement("video");
+    vid.muted=true;vid.playsInline=true;vid.srcObject=stream;
+    var finish=function(){
+      try{
+        var cap=document.createElement("canvas");
+        cap.width=vid.videoWidth||1920;
+        cap.height=vid.videoHeight||1080;
+        cap.getContext("2d").drawImage(vid,0,0);
+        stream.getTracks().forEach(function(t){t.stop();});
+        if(cap.width<2||cap.height<2){tip("没抓到画面，再点一次截屏");return;}
+        openShot(cap);
+      }catch(e){
+        stream.getTracks().forEach(function(t){t.stop();});
+        tip("截屏失败：" + ((e&&e.message)||"未知"));
+      }
+    };
+    vid.play().then(function(){setTimeout(finish,320);},function(){
+      stream.getTracks().forEach(function(t){t.stop();});
+      tip("画面没起，再点一次截屏");
+    });
+  },function(err){
+    var m=(err&&err.name)||"";
+    tip(m==="NotAllowedError"?"你取消了共享或权限被拒":"截屏失败："+(m||"未知"));
+  });
+}
+function openShot(cap){
+  closeShot();
+  var box=document.createElement("div");
+  box.id="shot";
+  box.appendChild(cap);
+  document.body.appendChild(box);
+  shotBox=box;
+  var sample=function(e,doCopy){
+    var r=cap.getBoundingClientRect();
+    if(!r.width)return;
+    var px=Math.floor((e.clientX-r.left)*cap.width/r.width);
+    var py=Math.floor((e.clientY-r.top)*cap.height/r.height);
+    if(px<0||py<0||px>=cap.width||py>=cap.height)return;
+    var d=cap.getContext("2d").getImageData(px,py,1,1).data;
+    var h=rgbHex([d[0],d[1],d[2]]);
+    setHex(h);
+    if(doCopy)copy(h);
+  };
+  cap.addEventListener("pointermove",function(e){sample(e,false);});
+  cap.addEventListener("pointerleave",function(){setHex(last);});
+  cap.addEventListener("click",function(e){sample(e,true);});
+  box.addEventListener("click",function(e){if(e.target===box)closeShot();});
+  cap.addEventListener("contextmenu",function(e){e.preventDefault();closeShot();});
+  tip("截屏取色：鼠标划过读色 · 点一下取色并复制 · Esc / 右键 / 点空白关闭");
+}
+document.addEventListener("click",function(e){
+  if(!eyed)return;
+  eyed=false;document.body.style.cursor="";
+  pick(e.clientX,e.clientY);
+},true);
+
+// —— 固定/收起/穿透/锚点 ——
+document.getElementById("btnPin").addEventListener("click",function(){
+  S.pinned=!S.pinned;applyAnchor();
+  tip(S.pinned?"已吸到屏幕右上角":"已解除固定");
+});
+document.getElementById("btnHide").addEventListener("click",function(){
+  S.saved=true;document.body.classList.add("collapsed");
+  bar.style.transform="translateX(-120%)";bar.style.opacity="0";
+  setTimeout(function(){bar.style.display="none";},200);
+  save();tip("已收起，点左上小方块展开");
+});
+reopen.addEventListener("click",function(){
+  document.body.classList.remove("collapsed");
+  bar.style.display="flex";
+  requestAnimationFrame(function(){bar.style.transform="";bar.style.opacity=String(S.op);clamp();});
+  S.saved=false;save();
+});
+anchor.addEventListener("click",function(){
+  S.pinned=!S.pinned;applyAnchor();
+  tip(S.pinned?"已吸到屏幕右上角":"已解除固定（可拖动）");
+});
+// 条自身穿透（JS 置信切换：条变指针穿透，留右上角恢复钮）
+function toggleThrough(){
+  S.through=!S.through;
+  bar.classList.toggle("through",S.through);
+  document.body.classList.toggle("through",S.through);
+  if(S.through){reopen.style.display="flex";reopen.textContent="◂";}
+  save();
+  tip(S.through?"条已点击穿透（点左上小方块恢复交互）":"已恢复可交互");
+}
+
+// —— 拖动（pill 拖条 / 触屏：pill 单指拖、条内滑块照常） ——
+function dragStart(e){
+  if(S.pinned){tip("先点 ⌖ 解除固定才能拖");return;}
+  var r=bar.getBoundingClientRect();
+  var sx=(e.touches?e.touches[0].clientX:e.clientX),sy=(e.touches?e.touches[0].clientY:e.clientY);
+  var bx=S.x,by=S.y;
+  bar.style.transition="none";
+  function mv(ev){
+    var cx=(ev.touches?ev.touches[0].clientX:ev.clientX),
+        cy=(ev.touches?ev.touches[0].clientY:ev.clientY);
+    S.x=bx+(cx-sx);S.y=by+(cy-sy);clamp();
+    ev.preventDefault();
+  }
+  function up(){
+    document.removeEventListener("mousemove",mv);
+    document.removeEventListener("mouseup",up);
+    document.removeEventListener("touchmove",mv);
+    document.removeEventListener("touchend",up);
+    bar.style.transition="";
+    save();
+  }
+  document.addEventListener("mousemove",mv);
+  document.addEventListener("mouseup",up);
+  document.addEventListener("touchmove",mv,{passive:false});
+  document.addEventListener("touchend",up);
+  e.preventDefault();
+}
+pill.addEventListener("mousedown",dragStart);
+pill.addEventListener("touchstart",dragStart,{passive:false});
+
+// —— 快捷键 ——
+document.addEventListener("keydown",function(e){
+  var k=(e.key||"").toLowerCase();
+  if(k==="s"||k==="q"){startShot();e.preventDefault();return;}
+  if(k==="escape"&&shotBox){closeShot();e.preventDefault();return;}
+  if(k==="c"&&e.altKey===false){if(e.target.tagName!=="INPUT"){copy(last);e.preventDefault();}}
+  if(k==="escape"){document.getElementById("btnHide").click();}
+  if(e.altKey&&k==="o"){toggleThrough();e.preventDefault();}
+  if(e.altKey&&k==="b"){S.pinned=!S.pinned;applyAnchor();tip(S.pinned?"已吸到右上":"已解除固定");e.preventDefault();}
+});
+// 右键：循环条透明度 30/60/90/100%
+document.addEventListener("contextmenu",function(e){
+  e.preventDefault();
+  var steps=[0.3,0.6,0.9,1];
+  var i=0;while(i<steps.length&&Math.abs(steps[i]-S.w)>0.05)i++;
+  S.w=steps[(i+1)%steps.length];applyOp();
+  tip("条透明度 "+Math.round(S.w*100)+"%");
+});
+
+addEventListener("resize",clamp);
+load();
+applyOp();
+applyAnchor();
+if(S.saved){bar.style.display="none";document.body.classList.add("collapsed");}
+setHex(last);
+tip("S=屏幕截屏取色（抓全屏点像素）· 👁=系统滴管 · C 复制 · alt+O 穿透");
+})();
+</script>
+</body>
+</html>
